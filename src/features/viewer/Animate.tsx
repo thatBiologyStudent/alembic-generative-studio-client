@@ -289,7 +289,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       {model && (
         <div className="text-zinc-300">
           <span className="text-muted">Image</span> {image.width}×{image.height} ({ratioLabel(image.width, image.height)}) <span className="text-muted">→ video</span>{' '}
-          {vid ? `≈ ${vid.width}×${vid.height}` : outRatio ? outRatio : 'same shape'}
+          {vid ? `${model.exactSize ? '' : '≈ '}${vid.width}×${vid.height}` : outRatio ? outRatio : 'same shape'}
           {model.resolution ? ` (${model.resolution})` : ' (provider’s size)'} <span className="text-muted">→ animated WebP</span> {webp}
         </div>
       )}

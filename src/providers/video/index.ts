@@ -1,5 +1,5 @@
 import type { Connection } from '../../db/schema';
-import { SogniImageBackend } from '../image/sogni';
+import { SogniImageBackend, h3VideoSize } from '../image/sogni';
 import { NanoGptVideo } from './nanogpt';
 import { OpenRouterVideo } from './openrouter';
 import type { AnimateOptions, VideoBackend, VideoModel } from './types';
@@ -9,7 +9,7 @@ const SOGNI_MODELS: VideoModel[] = [
   { id: 'ltx25', name: 'LTX 2.5', loop: 'frames', minDuration: 2, maxDuration: 20, resolution: '480p', note: 'Sogni default' },
   { id: 'ltx23', name: 'LTX 2.3', loop: 'frames', minDuration: 2, maxDuration: 20, resolution: '480p', note: 'Unlimited' },
   { id: 'wan22', name: 'WAN 2.2', loop: 'frames', minDuration: 2, maxDuration: 10, resolution: '480p', note: 'Unlimited, up to 10 s' },
-  { id: 'minimax-h3-fasth3-i2v-turbo', name: 'MiniMax H3 Turbo', loop: 'frames', minDuration: 5, maxDuration: 15, resolution: '768p', note: 'Unlimited, at least ~5 s' },
+  { id: 'minimax-h3-fasth3-i2v-turbo', name: 'MiniMax H3 Turbo', loop: 'frames', minDuration: 5, maxDuration: 15, resolution: '768p', exactSize: h3VideoSize, note: 'Unlimited, at least ~5 s' },
 ];
 
 class SogniVideo implements VideoBackend {

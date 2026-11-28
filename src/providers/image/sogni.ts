@@ -229,16 +229,8 @@ export class SogniImageBackend implements ImageBackend {
     const h3 = opts.videoModel.startsWith('minimax-h3');
     // H3 renders inside a 1344×768 budget on a 32 px grid and falls back to widescreen when no size is given:
     // ask for the image's own shape in exact pixels (short side 768, shrunk to fit the budget)
-    let h3Size: string | undefined;
-    if (h3 && opts.width && opts.height) {
-      const r = opts.width / opts.height;
-      let w = r >= 1 ? 768 * r : 768;
-      let h = r >= 1 ? 768 : 768 / r;
-      const fit = Math.min(1, Math.sqrt((1344 * 768) / (w * h)));
-      w = Math.max(32, Math.floor((w * fit) / 32) * 32);
-      h = Math.max(32, Math.floor((h * fit) / 32) * 32);
-      h3Size = `${w}x${h}`;
-    }
+    const s = h3 && opts.width && opts.height ? h3VideoSize(opts.width, opts.height) : undefined;
+    const h3Size = s ? `${s.width}x${s.height}` : undefined;
     // MiniMax H3 needs its first-and-last-frame variant for a loop
     const videoModel = h3 && opts.loop ? opts.videoModel.replace('-i2v-', '-flf2v-') : opts.videoModel;
     const args: Record<string, unknown> = {
@@ -456,6 +448,17 @@ function videoUrls(root: unknown, inputs: { url: string }[], anywhere = false): 
   walk(root, false, false, 0);
   // explicit video files first
   return [...new Set(found)].sort((a, b) => +/\.(mp4|webm|mov)(\?|$)/i.test(b) - +/\.(mp4|webm|mov)(\?|$)/i.test(a));
+}
+
+/** The size asked of MiniMax H3 for an image: its shape with a 768 short side, inside the 1344×768 budget, on a 32 px grid. */
+export function h3VideoSize(width: number, height: number): { width: number; height: number } {
+  const r = width / height;
+  let w = r >= 1 ? 768 * r : 768;
+  let h = r >= 1 ? 768 : 768 / r;
+  const fit = Math.min(1, Math.sqrt((1344 * 768) / (w * h)));
+  w = Math.max(32, Math.floor((w * fit) / 32) * 32);
+  h = Math.max(32, Math.floor((h * fit) / 32) * 32);
+  return { width: w, height: h };
 }
 
 /**

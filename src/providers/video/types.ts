@@ -18,6 +18,8 @@ export interface VideoModel {
   resolution?: string;
   /** output ratios the model can make ("16:9", "1:1", …); undefined = it follows the image's own ratio */
   aspectRatios?: string[];
+  /** the exact size Alembic asks for, when it computes one (replaces the estimate) */
+  exactSize?: (width: number, height: number) => { width: number; height: number };
 }
 
 export const parseRatio = (r: string) => {
@@ -48,6 +50,7 @@ export function defaultVideoModel(list: VideoModel[], w?: number, h?: number): V
 
 /** Rough size of the video: the short side from the resolution ("480p" → 480), the long side from the ratio. */
 export function estimateVideoSize(m: VideoModel, w: number, h: number): { width: number; height: number } | undefined {
+  if (m.exactSize) return m.exactSize(w, h);
   const short = m.resolution ? parseInt(m.resolution, 10) : NaN;
   if (!Number.isFinite(short) || !/p$/i.test(m.resolution ?? '')) return undefined;
   const ratio = closestRatio(m, w, h);
