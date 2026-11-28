@@ -1,5 +1,6 @@
 import type { Connection, ToolCall } from '../../db/schema';
 import { apiFetch, apiJson, trimUrl, via } from '../../lib/http';
+import { blobToDataUrl, resizeBlob } from '../../lib/image';
 import { extractModelList, isChatModel } from '../classify';
 import { readSSE } from '../../lib/sse';
 import { uid } from '../../lib/id';
@@ -13,6 +14,8 @@ export class OpenAICompatProvider implements LLMProvider {
     let b = trimUrl(this.conn.baseUrl || 'https://api.openai.com/v1');
     // Ollama users often paste http://localhost:11434 — add /v1
     if (this.conn.preset === 'ollama' && !/\/v1$/.test(b)) b += '/v1';
+    // the Sogni connection's base URL is the API root (the image workflows live beside /v1)
+    if (this.conn.preset === 'sogni' && !/\/v1$/.test(b)) b += '/v1';
     return b;
   }
 
@@ -98,6 +101,14 @@ export class OpenAICompatProvider implements LLMProvider {
     }
     if (req.temperature !== undefined) body.temperature = req.temperature;
     if (req.maxTokens) body.max_completion_tokens = req.maxTokens;
+    if (this.conn.preset === 'sogni') {
+      // Sogni otherwise injects its own media tools (and creative-assistant prompt) and runs them on its servers,
+      // generating images or videos outside Alembic, possibly on Premium-Spark models. Text only; Alembic's tools come back raw.
+      body.sogni_tools = false;
+      body.sogni_tool_execution = false;
+      body.app_source = 'alembic-generative-studio';
+      body.messages = await sogniImages(body.messages);
+    }
 
     const res = await apiFetch(via(this.conn, `${this.base}/chat/completions`), {
       method: 'POST',
@@ -158,4 +169,28 @@ export class OpenAICompatProvider implements LLMProvider {
       });
     return { text, toolCalls };
   }
+}
+
+/** Sogni vision accepts PNG/JPEG data URLs up to 1024 px on the longest side: re-encode anything else as a 1024 px JPEG. */
+async function sogniImages(messages: any[]): Promise<any[]> {
+  const fix = async (url: string) => {
+    if (!url.startsWith('data:')) return url;
+    const blob = await (await fetch(url)).blob();
+    const bmp = await createImageBitmap(blob);
+    const ok = /^image\/(png|jpeg)$/.test(blob.type) && Math.max(bmp.width, bmp.height) <= 1024;
+    bmp.close();
+    return ok ? url : blobToDataUrl(await resizeBlob(blob, 1024, 'image/jpeg', 0.88));
+  };
+  return Promise.all(
+    messages.map(async (m) =>
+      Array.isArray(m.content)
+        ? {
+            ...m,
+            content: await Promise.all(
+              m.content.map(async (p: any) => (p.type === 'image_url' ? { ...p, image_url: { url: await fix(p.image_url.url) } } : p)),
+            ),
+          }
+        : m,
+    ),
+  );
 }
