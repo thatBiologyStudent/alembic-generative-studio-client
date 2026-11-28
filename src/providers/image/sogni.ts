@@ -27,14 +27,31 @@ interface Model {
   /** external vendor model: Premium Spark only, never covered by the Unlimited plan */
   premium?: boolean;
   free?: boolean;
+  /** largest edge the model supports (default 4096) */
+  maxEdge?: number;
+}
+
+/** Sogni models render noise below ~512 px (MOSS documents 512–2048), and the API does not refuse such sizes. */
+const MIN_EDGE = 512;
+
+/**
+ * The size sent to Sogni: multiples of 16, the short edge at least 512 and the long edge within the model's limit,
+ * keeping the ratio. Smaller icon sizes are scaled down to the requested size by Alembic afterwards.
+ */
+function sogniSize(w: number, h: number, m: Model): { width: number; height: number } {
+  const max = m.maxEdge ?? 4096;
+  let s = Math.max(1, MIN_EDGE / Math.min(w, h));
+  s = Math.min(s, max / Math.max(w, h));
+  const px = (v: number) => Math.max(MIN_EDGE, Math.min(max, Math.round(v / 16) * 16));
+  return { width: px(w * s), height: px(h * s) };
 }
 
 const MODELS: Model[] = [
   { id: 'z-turbo', name: 'Z-Image Turbo', gen: true, i2i: true, free: true },
   { id: 'z-image', name: 'Z-Image', gen: true, i2i: true },
   { id: 'krea-2-turbo', name: 'Krea 2 Turbo', gen: true, i2i: true },
-  { id: 'moss-image', name: 'MOSS Image', gen: true },
-  { id: 'moss-image-8step', name: 'MOSS Image 8-step', gen: true },
+  { id: 'moss-image', name: 'MOSS Image', gen: true, maxEdge: 2048 },
+  { id: 'moss-image-8step', name: 'MOSS Image 8-step', gen: true, maxEdge: 2048 },
   { id: 'flux-3-klein', name: 'FLUX 3 Image Klein', gen: true, edit: true, refs: 10 },
   { id: 'qwen-2512', name: 'Qwen Image 2512', gen: true },
   { id: 'qwen-2512-lightning', name: 'Qwen Image 2512 Lightning', gen: true },
@@ -154,12 +171,12 @@ export class SogniImageBackend implements ImageBackend {
   }
 
   private common(p: GenParams, model: string): Record<string, unknown> {
-    const px = (v: number) => Math.max(256, Math.min(4096, Math.round(v / 16) * 16));
+    const { width, height } = sogniSize(p.width, p.height, modelOf(model));
     return {
       prompt: p.prompt,
       model,
-      width: px(p.width),
-      height: px(p.height),
+      width,
+      height,
       numberOfVariations: Math.max(1, Math.min(16, p.count ?? 1)),
       ...(p.negative?.trim() ? { negativePrompt: p.negative.trim() } : {}),
       ...(p.seed != null && p.seed >= 0 ? { seed: Math.floor(p.seed) } : {}),

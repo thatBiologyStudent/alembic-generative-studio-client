@@ -33,7 +33,7 @@ const CHECK_SYSTEM = [
   'You get one generated image, the user request and the prompt that was sent to the generator.',
   'Decide whether the image actually delivers the request: the requested subject(s), count of subjects, key attributes (colours, clothing, species, pose, setting, style), and any text that was asked for.',
   'Ignore small artistic differences and things the request did not specify. Fail it for missing/wrong subjects, wrong key attributes, badly broken anatomy, or heavy artefacts.',
-  'Set "artefacts" to true when the image itself is mangled: melted or smeared shapes, burnt or over-saturated colours, heavy noise, mushy blur, garbled anatomy everywhere. That is usually caused by wrong sampler settings, not the prompt.',
+  'Set "artefacts" to true when the image itself is mangled: melted or smeared shapes, burnt or over-saturated colours, heavy noise, mushy blur, an undiffused texture or flat colour with no recognisable subject, garbled anatomy everywhere. That is caused by the generator (sampler settings or a faulty server), not the prompt: then leave fixed_prompt empty.',
   'Answer ONLY with JSON: {"match": true|false, "artefacts": true|false, "issues": "short reason when false", "fixed_prompt": "a better prompt that avoids the issues, when false"}',
 ].join('\n');
 
@@ -63,7 +63,7 @@ const REF_CHECK_SYSTEM = [
   'Answer ONLY with JSON, every key present:',
   '{"checks": {"<feature>": {"reference": "...", "generated": "...", "same": true|false|null}, ... one entry for each of: ' + REF_FEATURES.map(([k]) => k).join(', ') + '},',
   ' "identity_score": 0-10 (10 = unmistakably the same character in the same style, 6 = same theme but a different character or style), "scene_ok": true|false,',
-  ' "artefacts": true|false (true when the image itself is mangled: melted or smeared shapes, burnt colours, heavy noise, mushy blur; usually wrong sampler settings),',
+  ' "artefacts": true|false (true when the image itself is mangled: melted or smeared shapes, burnt colours, heavy noise, mushy blur, an undiffused texture with no recognisable subject; caused by the generator, not the prompt),',
   ' "issues": "the features that differ",',
   ' "corrections": ["one short, positive statement per differing feature, describing what the REFERENCE shows, e.g. messy shoulder-length dark navy bob with one silver streak. Only design and style features that came out different, never expression or pose"]}',
 ].join('\n');
@@ -305,8 +305,11 @@ export async function generateChecked(
         rejected.push(img);
         lastIssues.push(res.issues);
         if (res.artefacts) mangled = true;
-        fixed ??= res.fixedPrompt;
-        mergeCorrections(corrections, res.corrections ?? []);
+        // a broken render (mush, noise, melted) says nothing about the prompt: retry it unchanged instead of rewriting it
+        else {
+          fixed ??= res.fixedPrompt;
+          mergeCorrections(corrections, res.corrections ?? []);
+        }
       }
       skipped ??= res.skipped;
     }
@@ -376,7 +379,8 @@ export async function editChecked(
         rejected.push(img);
         lastIssues.push(res.issues);
         if (res.artefacts) mangled = true;
-        fixed ??= res.fixedPrompt;
+        // a broken render says nothing about the prompt: retry it unchanged
+        else fixed ??= res.fixedPrompt;
       }
       skipped ??= res.skipped;
     }
