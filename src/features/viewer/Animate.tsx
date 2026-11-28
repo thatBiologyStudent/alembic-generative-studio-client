@@ -169,6 +169,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
           duration: `${(out.frames / p.fps).toFixed(1)} s`,
           loop: p.loop ? (pingPong ? 'forward and back' : 'first = last frame') : false,
           from: `${image.width}×${image.height}`,
+          video: `${out.videoWidth}×${out.videoHeight}`,
           sizeKB: Math.round(out.blob.size / 1024),
         },
       });

@@ -210,11 +210,33 @@ export class SogniImageBackend implements ImageBackend {
    */
   async animate(
     image: Blob,
-    opts: { prompt: string; videoModel: string; duration: number; loop: boolean; signal?: AbortSignal; onProgress?: (p: number) => void },
+    opts: {
+      prompt: string;
+      videoModel: string;
+      duration: number;
+      loop: boolean;
+      /** source image size, so H3 gets the right shape */
+      width?: number;
+      height?: number;
+      signal?: AbortSignal;
+      onProgress?: (p: number) => void;
+    },
   ): Promise<Blob> {
     const signal = opts.signal;
     const media = await this.upload([image], signal);
     const h3 = opts.videoModel.startsWith('minimax-h3');
+    // H3 renders inside a 1344×768 budget on a 32 px grid and falls back to widescreen when no size is given:
+    // ask for the image's own shape in exact pixels (short side 768, shrunk to fit the budget)
+    let h3Size: string | undefined;
+    if (h3 && opts.width && opts.height) {
+      const r = opts.width / opts.height;
+      let w = r >= 1 ? 768 * r : 768;
+      let h = r >= 1 ? 768 : 768 / r;
+      const fit = Math.min(1, Math.sqrt((1344 * 768) / (w * h)));
+      w = Math.max(32, Math.floor((w * fit) / 32) * 32);
+      h = Math.max(32, Math.floor((h * fit) / 32) * 32);
+      h3Size = `${w}x${h}`;
+    }
     // MiniMax H3 needs its first-and-last-frame variant for a loop
     const videoModel = h3 && opts.loop ? opts.videoModel.replace('-i2v-', '-flf2v-') : opts.videoModel;
     const args: Record<string, unknown> = {
@@ -225,8 +247,8 @@ export class SogniImageBackend implements ImageBackend {
       sourceImageIndex: -1,
       frameRole: opts.loop ? 'both' : 'start',
       ...(opts.loop ? { endImageIndex: -1 } : {}),
-      // H3 renders inside its own fixed budget; the others take a short-side target
-      ...(h3 ? {} : { targetResolution: 480 }),
+      // the others take a short-side target and keep the image's ratio
+      ...(h3 ? { targetResolution: 768, ...(h3Size ? { aspectRatio: h3Size } : {}) } : { targetResolution: 480 }),
     };
     const { wf, id } = await this.workflow('animate_photo', args, media, { signal, onProgress: opts.onProgress }, 30);
     let urls = videoUrls(wf, media);

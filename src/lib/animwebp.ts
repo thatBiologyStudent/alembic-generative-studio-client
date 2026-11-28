@@ -19,7 +19,7 @@ export interface AnimWebpOptions {
  * Turns a video into a looping animated WebP: frames are captured by seeking a hidden <video>, each saved as a WebP still
  * by the browser, then packed into an animated WebP container (browsers can't encode animated WebP themselves).
  */
-export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Promise<{ blob: Blob; width: number; height: number; frames: number }> {
+export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Promise<{ blob: Blob; width: number; height: number; frames: number; videoWidth: number; videoHeight: number }> {
   const url = URL.createObjectURL(video);
   const el = document.createElement('video');
   el.muted = true;
@@ -57,7 +57,7 @@ export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Prom
     }
     // ping-pong: the way back skips both ends, so no frame is shown twice in a row
     const all = o.pingPong && frames.length > 2 ? [...frames, ...frames.slice(1, -1).reverse()] : frames;
-    return { blob: muxAnimatedWebp(all, w, h, 1000 / o.fps), width: w, height: h, frames: all.length };
+    return { blob: muxAnimatedWebp(all, w, h, 1000 / o.fps), width: w, height: h, frames: all.length, videoWidth: el.videoWidth, videoHeight: el.videoHeight };
   } finally {
     el.removeAttribute('src');
     el.load();
