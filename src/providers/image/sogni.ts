@@ -220,6 +220,8 @@ export class SogniImageBackend implements ImageBackend {
       height?: number;
       signal?: AbortSignal;
       onProgress?: (p: number) => void;
+      /** extra facts about the run for the Info panel */
+      onDetails?: (d: Record<string, string>) => void;
     },
   ): Promise<Blob> {
     const signal = opts.signal;
@@ -266,6 +268,9 @@ export class SogniImageBackend implements ImageBackend {
       }
       throw new Error(`Sogni finished but Alembic found no video link. Workflow ${id}; fields: ${describeShape(wf)}. Please report this.`);
     }
+    // what Sogni says it rendered (sizes, resolution, model), for the animation's Info
+    console.info('Sogni animate_photo workflow:', id, wf);
+    opts.onDetails?.({ sogniWorkflow: id, sent: `${args.videoModel} · ${args.aspectRatio ?? `${args.targetResolution}p`}`, ...sizeHints(wf) });
     const blob = await (await apiFetch(via(this.conn, urls[0]), { signal })).blob();
     opts.onProgress?.(1);
     return blob;
@@ -451,6 +456,33 @@ function videoUrls(root: unknown, inputs: { url: string }[], anywhere = false): 
   walk(root, false, false, 0);
   // explicit video files first
   return [...new Set(found)].sort((a, b) => +/\.(mp4|webm|mov)(\?|$)/i.test(b) - +/\.(mp4|webm|mov)(\?|$)/i.test(a));
+}
+
+/**
+ * Size facts in a finished workflow outside our own input: width/height pairs, aspect ratios, resolutions and the
+ * resolved model, e.g. { sogniSize: "1344×768 (steps.0.artifacts.0)", sogniAspect: "16:9" }. Up to three of each.
+ */
+function sizeHints(wf: unknown): Record<string, string> {
+  const sizes: string[] = [];
+  const other: Record<string, Set<string>> = {};
+  const walk = (v: unknown, path: string, depth: number) => {
+    if (depth > 9 || v == null || typeof v !== 'object') return;
+    if (Array.isArray(v)) return v.slice(0, 20).forEach((x, i) => walk(x, `${path}.${i}`, depth + 1));
+    const o = v as Record<string, unknown>;
+    if (typeof o.width === 'number' && typeof o.height === 'number' && sizes.length < 3) sizes.push(`${o.width}×${o.height} (${path.slice(1) || 'workflow'})`);
+    for (const [k, x] of Object.entries(o)) {
+      if (/^(input|media_?references|mediaReferences)$/i.test(k)) continue;
+      if (/^(aspectRatio|aspect_ratio|targetResolution|resolution|videoModel|modelId|model)$/i.test(k) && (typeof x === 'string' || typeof x === 'number')) {
+        (other[k] ??= new Set()).add(String(x));
+      }
+      walk(x, `${path}.${k}`, depth + 1);
+    }
+  };
+  walk(wf, '', 0);
+  const out: Record<string, string> = {};
+  if (sizes.length) out.sogniSize = sizes.join('; ');
+  for (const [k, s] of Object.entries(other)) out[`sogni_${k}`] = [...s].slice(0, 3).join(', ');
+  return out;
 }
 
 /** Top-level keys and the keys of the first artifact, for error reports. */

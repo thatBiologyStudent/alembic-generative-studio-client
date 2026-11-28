@@ -68,6 +68,8 @@ export interface AnimateOptions {
   height: number;
   signal?: AbortSignal;
   onProgress?: (p: number) => void;
+  /** extra facts about the run (job id, what the provider says it rendered) for the Info panel */
+  onDetails?: (d: Record<string, string>) => void;
 }
 
 /** Image-to-video: the image is the first frame (and the last one for loops). Silent and low resolution: the result becomes an animated WebP. */

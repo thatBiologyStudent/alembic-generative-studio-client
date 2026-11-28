@@ -137,7 +137,9 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
     const job = ui.addJob({ projectId: project.id, label: `Animating: ${p.prompt}`, count: 1 });
     try {
       setStage(`${conn.name} is rendering the video…`);
+      let details: Record<string, string> = {};
       const video = await backend.animate(image.blob, {
+        onDetails: (d) => (details = d),
         prompt: p.prompt.trim() || DEFAULT_PROMPT,
         model,
         duration,
@@ -170,6 +172,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
           loop: p.loop ? (pingPong ? 'forward and back' : 'first = last frame') : false,
           from: `${image.width}×${image.height}`,
           video: `${out.videoWidth}×${out.videoHeight}`,
+          ...details,
           sizeKB: Math.round(out.blob.size / 1024),
         },
       });
