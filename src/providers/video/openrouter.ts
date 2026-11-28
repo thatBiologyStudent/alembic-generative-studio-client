@@ -1,7 +1,7 @@
 import type { Connection } from '../../db/schema';
 import { apiFetch, apiJson, trimUrl, via } from '../../lib/http';
 import { blobToDataUrl, resizeBlob } from '../../lib/image';
-import { lowestResolution, sleep, snapDuration, type AnimateOptions, type VideoBackend, type VideoModel } from './types';
+import { closestRatio, lowestResolution, sleep, snapDuration, type AnimateOptions, type VideoBackend, type VideoModel } from './types';
 
 interface ORVideoModel {
   id: string;
@@ -9,6 +9,7 @@ interface ORVideoModel {
   supported_durations?: number[] | null;
   supported_resolutions?: string[] | null;
   supported_frame_images?: string[] | null;
+  supported_aspect_ratios?: string[] | null;
   pricing_skus?: Record<string, string> | null;
 }
 
@@ -45,6 +46,8 @@ export class OpenRouterVideo implements VideoBackend {
           durations,
           note: [low, priceNote(m.pricing_skus, low)].filter(Boolean).join(', '),
           perSecond: pricePerSecond(m.pricing_skus, low),
+          resolution: low,
+          aspectRatios: m.supported_aspect_ratios?.length ? m.supported_aspect_ratios : undefined,
         } satisfies VideoModel;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -64,6 +67,9 @@ export class OpenRouterVideo implements VideoBackend {
     };
     const res = lowestResolution(meta?.supported_resolutions ?? undefined);
     if (res) body.resolution = res;
+    // without a ratio many models default to 16:9 and crop the image
+    const ratio = closestRatio(o.model, o.width, o.height);
+    if (ratio) body.aspect_ratio = ratio;
     const job = await apiJson<{ id: string; polling_url?: string; status: string }>(via(this.conn, `${this.base}/videos`), {
       method: 'POST',
       headers: this.headers(),

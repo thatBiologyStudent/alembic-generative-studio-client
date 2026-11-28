@@ -14,12 +14,46 @@ export interface VideoModel {
   note?: string;
   /** USD per second at the resolution Alembic asks for, when the catalogue says (picks the default model) */
   perSecond?: number;
+  /** the resolution Alembic asks for (the lowest on offer), e.g. "480p"; undefined = the provider decides */
+  resolution?: string;
+  /** output ratios the model can make ("16:9", "1:1", …); undefined = it follows the image's own ratio */
+  aspectRatios?: string[];
 }
 
-/** Default model: the cheapest one that loops with first = last frame, else the cheapest, else the first. */
-export function defaultVideoModel(list: VideoModel[]): VideoModel | undefined {
+export const parseRatio = (r: string) => {
+  const m = /^(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)$/.exec(r.trim());
+  return m ? +m[1] / +m[2] : NaN;
+};
+
+/** The model's output ratio closest to the image (undefined when the model follows the image anyway). */
+export function closestRatio(m: VideoModel, w: number, h: number): string | undefined {
+  if (!m.aspectRatios?.length) return undefined;
+  const want = Math.log(w / h);
+  return [...m.aspectRatios].filter((r) => Number.isFinite(parseRatio(r))).sort((a, b) => Math.abs(Math.log(parseRatio(a)) - want) - Math.abs(Math.log(parseRatio(b)) - want))[0];
+}
+
+/** True when the model can make a video in (about) the image's own ratio, so nothing gets cut off. */
+export function fitsImage(m: VideoModel, w: number, h: number): boolean {
+  const r = closestRatio(m, w, h);
+  return !r || Math.abs(Math.log(parseRatio(r) / (w / h))) < 0.04;
+}
+
+/** Default model: among those that keep the image's ratio, the cheapest that loops with first = last frame, else the cheapest, else the first. */
+export function defaultVideoModel(list: VideoModel[], w?: number, h?: number): VideoModel | undefined {
+  const fitting = w && h ? list.filter((m) => fitsImage(m, w, h)) : list;
+  const pool = fitting.length ? fitting : list;
   const priced = (l: VideoModel[]) => l.filter((m) => m.perSecond != null).sort((a, b) => a.perSecond! - b.perSecond!)[0];
-  return priced(list.filter((m) => m.loop === 'frames')) ?? priced(list) ?? list[0];
+  return priced(pool.filter((m) => m.loop === 'frames')) ?? priced(pool) ?? pool[0];
+}
+
+/** Rough size of the video: the short side from the resolution ("480p" → 480), the long side from the ratio. */
+export function estimateVideoSize(m: VideoModel, w: number, h: number): { width: number; height: number } | undefined {
+  const short = m.resolution ? parseInt(m.resolution, 10) : NaN;
+  if (!Number.isFinite(short) || !/p$/i.test(m.resolution ?? '')) return undefined;
+  const ratio = closestRatio(m, w, h);
+  const r = ratio ? parseRatio(ratio) : w / h;
+  const even = (v: number) => Math.round(v / 2) * 2;
+  return r >= 1 ? { width: even(short * r), height: short } : { width: short, height: even(short / r) };
 }
 
 export interface AnimateOptions {
@@ -29,6 +63,9 @@ export interface AnimateOptions {
   duration: number;
   /** ask for a seamless loop (first frame = last frame) when the model can do it */
   loop: boolean;
+  /** the source image size, to ask for the output ratio closest to it */
+  width: number;
+  height: number;
   signal?: AbortSignal;
   onProgress?: (p: number) => void;
 }

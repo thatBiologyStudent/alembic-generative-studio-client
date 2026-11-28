@@ -6,9 +6,9 @@ import type { AnimateOptions, VideoBackend, VideoModel } from './types';
 
 /** Sogni image-to-video models (open models, covered by the Unlimited plan). All of them take a first and a last frame. */
 const SOGNI_MODELS: VideoModel[] = [
-  { id: 'ltx25', name: 'LTX 2.5', loop: 'frames', minDuration: 2, maxDuration: 20, note: 'Sogni default' },
-  { id: 'ltx23', name: 'LTX 2.3', loop: 'frames', minDuration: 2, maxDuration: 20, note: 'Unlimited' },
-  { id: 'wan22', name: 'WAN 2.2', loop: 'frames', minDuration: 2, maxDuration: 10, note: 'Unlimited, up to 10 s' },
+  { id: 'ltx25', name: 'LTX 2.5', loop: 'frames', minDuration: 2, maxDuration: 20, resolution: '480p', note: 'Sogni default' },
+  { id: 'ltx23', name: 'LTX 2.3', loop: 'frames', minDuration: 2, maxDuration: 20, resolution: '480p', note: 'Unlimited' },
+  { id: 'wan22', name: 'WAN 2.2', loop: 'frames', minDuration: 2, maxDuration: 10, resolution: '480p', note: 'Unlimited, up to 10 s' },
   { id: 'minimax-h3-fasth3-i2v-turbo', name: 'MiniMax H3 Turbo', loop: 'frames', minDuration: 5, maxDuration: 15, note: 'Unlimited, at least ~5 s' },
 ];
 
@@ -41,4 +41,4 @@ export function videoBackendFor(conn: Connection): VideoBackend | undefined {
 export const hasVideo = (conn: Connection) => !!videoBackendFor(conn);
 
 export type { VideoBackend, VideoModel } from './types';
-export { defaultVideoModel, snapDuration } from './types';
+export { closestRatio, defaultVideoModel, estimateVideoSize, fitsImage, snapDuration } from './types';

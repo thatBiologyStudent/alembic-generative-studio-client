@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Film, Wand2 } from 'lucide-react';
 import { db, type ImageRecord, type Project } from '../../db/schema';
 import { saveImage } from '../../db/repo';
-import { defaultVideoModel, snapDuration, videoBackendFor, type VideoModel } from '../../providers/video';
+import { closestRatio, defaultVideoModel, estimateVideoSize, fitsImage, snapDuration, videoBackendFor, type VideoModel } from '../../providers/video';
+import { ratioLabel } from '../../lib/size';
 import { videoToAnimatedWebp } from '../../lib/animwebp';
 import { useUI } from '../../store/ui';
 import { Spinner } from '../../components/common';
@@ -89,8 +90,15 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       </p>
     );
 
-  const model = models?.find((m) => m.id === p.models[conn.id]) ?? (models ? defaultVideoModel(models) : undefined);
+  const model = models?.find((m) => m.id === p.models[conn.id]) ?? (models ? defaultVideoModel(models, image.width, image.height) : undefined);
   const duration = model ? snapDuration(model, p.duration) : p.duration;
+  // sizes: the image, the video the provider will make, and the animated WebP
+  const fits = !model || fitsImage(model, image.width, image.height);
+  const outRatio = model ? closestRatio(model, image.width, image.height) : undefined;
+  const vid = model ? estimateVideoSize(model, image.width, image.height) : undefined;
+  const base = vid ?? (outRatio ? undefined : { width: image.width, height: image.height });
+  const scale = base ? Math.min(1, p.edge / Math.max(base.width, base.height)) : 1;
+  const webp = base ? `${Math.round(base.width * scale)}×${Math.round(base.height * scale)}` : `${p.edge}px on the long side`;
   const pingPong = p.loop && model?.loop === 'pingpong';
   const animated = image.params?.animated === true;
 
@@ -134,6 +142,8 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         model,
         duration,
         loop: p.loop,
+        width: image.width,
+        height: image.height,
         signal: job.abort.signal,
         onProgress: (x) => useUI.getState().updateJob(job.id, { progress: x * 0.85 }),
       });
@@ -210,6 +220,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
                   {m.name}
                   {m.note ? ` (${m.note})` : ''}
                   {m.loop === 'pingpong' ? ' · first frame only' : ''}
+                  {fitsImage(m, image.width, image.height) ? '' : ` · crops to ${closestRatio(m, image.width, image.height)}`}
                 </option>
               ))}
             </select>
@@ -271,6 +282,19 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
           </select>
         </label>
       </div>
+      {model && (
+        <div className="text-zinc-300">
+          <span className="text-muted">Image</span> {image.width}×{image.height} ({ratioLabel(image.width, image.height)}) <span className="text-muted">→ video</span>{' '}
+          {vid ? `≈ ${vid.width}×${vid.height}` : outRatio ? outRatio : 'same shape'}
+          {model.resolution ? ` (${model.resolution})` : ' (provider’s size)'} <span className="text-muted">→ animated WebP</span> {webp}
+        </div>
+      )}
+      {model && !fits && (
+        <p className="text-amber-400">
+          {model.name} only makes {model.aspectRatios?.join(' / ')} videos: your {ratioLabel(image.width, image.height)} image will be cut to {outRatio}. Pick a model without
+          &ldquo;crops&rdquo; in the list, or crop the image to {outRatio} first.
+        </p>
+      )}
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={p.loop} onChange={(e) => set({ loop: e.target.checked })} />
         {pingPong

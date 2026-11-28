@@ -1,10 +1,11 @@
 import type { Connection } from '../../db/schema';
 import { apiFetch, apiJson, trimUrl, via } from '../../lib/http';
 import { blobToDataUrl, resizeBlob } from '../../lib/image';
-import { lowestResolution, sleep, snapDuration, type AnimateOptions, type VideoBackend, type VideoModel } from './types';
+import { closestRatio, lowestResolution, sleep, snapDuration, type AnimateOptions, type VideoBackend, type VideoModel } from './types';
 
 interface Param {
   type?: string;
+  description?: string;
   default?: unknown;
   options?: { value: unknown; label?: string }[];
   min?: number;
@@ -61,6 +62,8 @@ export class NanoGptVideo implements VideoBackend {
           ...(d?.max != null ? { maxDuration: d.max } : {}),
           note: [low, priceNote(m, low), m.capabilities?.nsfw ? 'NSFW ok' : ''].filter(Boolean).join(', '),
           perSecond: perSecondOf(m, low),
+          resolution: low,
+          aspectRatios: fixedRatios(p.aspect_ratio),
         } satisfies VideoModel;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -83,6 +86,12 @@ export class NanoGptVideo implements VideoBackend {
     const res = lowestResolution(p.resolution?.options?.map((x) => String(x.value)));
     if (res) body.resolution = res;
     if (p.mode?.options?.some((x) => x.value === 'image-to-video')) body.mode = 'image-to-video';
+    // keep the image's shape: "auto" where offered, else the closest fixed ratio (many default to 16:9 and crop)
+    if (p.aspect_ratio?.options?.some((x) => x.value === 'auto')) body.aspect_ratio = 'auto';
+    else {
+      const ratio = closestRatio(o.model, o.width, o.height);
+      if (ratio) body.aspect_ratio = ratio;
+    }
     // silent: the animation drops the sound anyway, and audio can cost extra
     for (const k of ['generateAudio', 'generate_audio', 'enable_audio', 'sound', 'save_audio'])
       if (p[k] && (p[k].type === 'boolean' || typeof p[k].default === 'boolean')) body[k] = false;
@@ -117,6 +126,13 @@ export class NanoGptVideo implements VideoBackend {
       if (Date.now() - started > 30 * 60_000) throw new Error('NanoGPT did not finish the video within 30 minutes.');
     }
   }
+}
+
+/** The fixed output ratios, or undefined when the model follows the start image ("auto", or says so). */
+function fixedRatios(ar?: Param): string[] | undefined {
+  const opts = (ar?.options ?? []).map((x) => String(x.value));
+  if (!opts.length || opts.includes('auto') || /follows the (starting|start) image|preserve their source/i.test(ar?.description ?? '')) return undefined;
+  return opts;
 }
 
 function perSecondOf(m: NGVideoModel, res?: string): number | undefined {
