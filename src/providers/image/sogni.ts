@@ -200,9 +200,67 @@ export class SogniImageBackend implements ImageBackend {
   }
 
   private async run(tool: 'generate_image' | 'edit_image', args: Record<string, unknown>, media: { kind: 'image'; url: string }[], ctx?: GenContext): Promise<GenImage[]> {
+    const { wf, id } = await this.workflow(tool, args, media, ctx, 10);
+    return this.collect(wf, id, media, ctx);
+  }
+
+  /**
+   * Image-to-video (animate_photo): the image becomes the first frame, or the first and last frame for a seamless loop.
+   * Silent, 480p, the image's own ratio. Returns the video file.
+   */
+  async animate(
+    image: Blob,
+    opts: { prompt: string; videoModel: string; duration: number; loop: boolean; signal?: AbortSignal; onProgress?: (p: number) => void },
+  ): Promise<Blob> {
+    const signal = opts.signal;
+    const media = await this.upload([image], signal);
+    const h3 = opts.videoModel.startsWith('minimax-h3');
+    // MiniMax H3 needs its first-and-last-frame variant for a loop
+    const videoModel = h3 && opts.loop ? opts.videoModel.replace('-i2v-', '-flf2v-') : opts.videoModel;
+    const args: Record<string, unknown> = {
+      prompt: opts.prompt,
+      videoModel,
+      duration: opts.duration,
+      generateAudio: false,
+      sourceImageIndex: -1,
+      frameRole: opts.loop ? 'both' : 'start',
+      ...(opts.loop ? { endImageIndex: -1 } : {}),
+      // H3 renders inside its own fixed budget; the others take a short-side target
+      ...(h3 ? {} : { targetResolution: 480 }),
+    };
+    const { wf, id } = await this.workflow('animate_photo', args, media, { signal, onProgress: opts.onProgress }, 30);
+    let urls = videoUrls(wf, media);
+    let ev: any;
+    if (!urls.length) {
+      ev = await apiJson<any>(this.u(`/v1/creative-agent/workflows/${encodeURIComponent(id)}/events`), { headers: this.headers(), signal }).catch(() => undefined);
+      urls = videoUrls(ev?.data ?? ev, media, true);
+    }
+    if (!urls.length) {
+      console.warn('Sogni workflow without a video link:', wf, ev);
+      const reasons = failureReasons([wf.error, wf.steps, wf.events, ev?.data ?? ev]);
+      if (wf.status !== 'completed' || reasons.length) {
+        const why = reasons.length ? reasons.join(' · ') : 'Sogni gave no reason';
+        throw new Error(`Sogni could not make the video (${wf.status}): ${why}${hint(why)}`);
+      }
+      throw new Error(`Sogni finished but Alembic found no video link. Workflow ${id}; fields: ${describeShape(wf)}. Please report this.`);
+    }
+    const blob = await (await apiFetch(via(this.conn, urls[0]), { signal })).blob();
+    opts.onProgress?.(1);
+    return blob;
+  }
+
+  /** Starts a one-step workflow and polls it until it ends (minutes = give up after). */
+  private async workflow(
+    tool: string,
+    args: Record<string, unknown>,
+    media: { kind: 'image'; url: string }[],
+    ctx: { signal?: AbortSignal; onProgress?: (p: number) => void } | undefined,
+    minutes: number,
+  ): Promise<{ wf: Workflow; id: string }> {
     const signal = ctx?.signal;
+    const title = tool === 'edit_image' ? 'edit' : tool === 'animate_photo' ? 'animation' : 'image';
     const body = {
-      input: { title: `Alembic ${tool === 'edit_image' ? 'edit' : 'image'}`, steps: [{ id: 'img', toolName: tool, arguments: args }] },
+      input: { title: `Alembic ${title}`, steps: [{ id: 'img', toolName: tool, arguments: args }] },
       token_type: 'auto',
       app_source: 'alembic-generative-studio',
       // per request on the API (the website's switch does not apply here); on unless the connection turns it off
@@ -238,8 +296,8 @@ export class SogniImageBackend implements ImageBackend {
                 : ''),
           );
         }
-        if (Date.now() - started > 10 * 60_000) throw new Error('Sogni did not finish within 10 minutes. Try again, or pick a model with more workers online.');
-        ctx?.onProgress?.(Math.min(0.9, 0.08 + tick++ * 0.04));
+        if (Date.now() - started > minutes * 60_000) throw new Error(`Sogni did not finish within ${minutes} minutes. Try again, or pick a model with more workers online.`);
+        ctx?.onProgress?.(Math.min(0.9, 0.08 + tick++ * (minutes > 10 ? 0.01 : 0.04)));
         await sleep(2000);
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
         wf = (await apiJson<{ data: { workflow: Workflow } }>(this.u(`/v1/creative-agent/workflows/${encodeURIComponent(id)}`), { headers: this.headers(), signal })).data.workflow;
@@ -249,6 +307,12 @@ export class SogniImageBackend implements ImageBackend {
       void apiFetch(this.u(`/v1/creative-agent/workflows/${encodeURIComponent(id)}/cancel`), { method: 'POST', headers: this.headers() }).catch(() => undefined);
       throw e;
     }
+    return { wf, id };
+  }
+
+  /** The result images of a finished image workflow. */
+  private async collect(wf: Workflow, id: string, media: { kind: 'image'; url: string }[], ctx?: GenContext): Promise<GenImage[]> {
+    const signal = ctx?.signal;
     // result links live in "artifacts" (top level and/or per step); field names vary, so collect every link in them
     let urls = artifactUrls(wf, media);
     let ev: any;
@@ -338,6 +402,33 @@ function artifactUrls(root: unknown, inputs: { url: string }[], anywhere = false
   };
   walk(root, false, 0);
   return [...new Set(found)];
+}
+
+/**
+ * Video links in a finished workflow: links in "artifacts" (or anywhere, for event logs) that end in a video extension
+ * or sit in an object marked as video. Uploaded inputs are skipped.
+ */
+function videoUrls(root: unknown, inputs: { url: string }[], anywhere = false): string[] {
+  const skip = new Set(inputs.map((m) => m.url));
+  const found: string[] = [];
+  const walk = (v: unknown, inArtifacts: boolean, isVideo: boolean, depth: number) => {
+    if (depth > 8 || v == null) return;
+    if (typeof v === 'string') {
+      if ((inArtifacts || anywhere) && /^https?:\/\//i.test(v) && !skip.has(v) && (isVideo || /\.(mp4|webm|mov)(\?|$)/i.test(v))) found.push(v);
+      return;
+    }
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, inArtifacts, isVideo, depth + 1));
+    if (typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    const video = isVideo || /video/i.test(`${o.mediaType ?? ''} ${o.type ?? ''} ${o.mimeType ?? ''} ${o.kind ?? ''}`);
+    for (const [k, x] of Object.entries(o)) {
+      if (/^(input|arguments|media_?references|mediaReferences|plan|thumbnail\w*|poster\w*|lastFrame\w*)$/i.test(k)) continue;
+      walk(x, inArtifacts || /artifact|result|output|video/i.test(k), video, depth + 1);
+    }
+  };
+  walk(root, false, false, 0);
+  // explicit video files first
+  return [...new Set(found)].sort((a, b) => +/\.(mp4|webm|mov)(\?|$)/i.test(b) - +/\.(mp4|webm|mov)(\?|$)/i.test(a));
 }
 
 /** Top-level keys and the keys of the first artifact, for error reports. */

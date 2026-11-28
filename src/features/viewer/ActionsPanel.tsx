@@ -9,6 +9,7 @@ import {
   Layers,
   Accessibility,
   Crop as CropIcon,
+  Film,
   Maximize2,
   MessageSquarePlus,
   Palette,
@@ -41,8 +42,9 @@ import { Thumb } from '../chat/MessageView';
 import type { MaskHandle } from './MaskCanvas';
 import { CutoutTab } from './Cutout';
 import { CropTab } from './Crop';
+import { AnimateTab } from './Animate';
 
-export type ActionTab = 'info' | 'edit' | 'img2img' | 'crop' | 'cutout' | 'character' | 'style' | 'pose' | 'describe' | 'upscale';
+export type ActionTab = 'info' | 'edit' | 'img2img' | 'crop' | 'animate' | 'cutout' | 'character' | 'style' | 'pose' | 'describe' | 'upscale';
 
 interface Props {
   project: Project;
@@ -68,6 +70,7 @@ const TABS: { id: ActionTab; label: string; icon: ReactNode }[] = [
   { id: 'edit', label: 'Edit / Inpaint', icon: <Brush size={14} /> },
   { id: 'img2img', label: 'img2img', icon: <Layers size={14} /> },
   { id: 'crop', label: 'Crop & resize', icon: <CropIcon size={14} /> },
+  { id: 'animate', label: 'Animate', icon: <Film size={14} /> },
   { id: 'cutout', label: 'Remove background', icon: <Scissors size={14} /> },
   { id: 'character', label: 'Extract character', icon: <UserRound size={14} /> },
   { id: 'style', label: 'Extract style', icon: <Palette size={14} /> },
@@ -117,6 +120,7 @@ export function ActionsPanel(props: Props) {
         {tab === 'edit' && <EditTab {...props} caps={editCaps} />}
         {tab === 'img2img' && <Img2ImgTab {...props} caps={i2iCaps} />}
         {tab === 'crop' && <CropTab project={project} image={props.image} />}
+        {tab === 'animate' && <AnimateTab project={project} image={props.image} />}
         {tab === 'cutout' && <CutoutTab project={project} image={props.image} />}
         {tab === 'character' && <CharacterTab {...props} caps={caps} />}
         {tab === 'style' && <StyleTab {...props} caps={caps} />}
