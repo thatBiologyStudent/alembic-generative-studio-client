@@ -1,5 +1,5 @@
 import type { Connection } from '../../db/schema';
-import { resizeBlob } from '../../lib/image';
+import { padToRatio, resizeBlob } from '../../lib/image';
 import { apiFetch, apiJson, sleep, trimUrl, via } from '../../lib/http';
 import type { BackendCapabilities, GenContext, GenImage, GenParams, ImageBackend, ImageModelInfo, Img2ImgParams } from './types';
 
@@ -222,13 +222,26 @@ export class SogniImageBackend implements ImageBackend {
       onProgress?: (p: number) => void;
       /** extra facts about the run for the Info panel */
       onDetails?: (d: Record<string, string>) => void;
+      /** the image was padded: keep only this part of the video (fractions of its width / height) */
+      onCrop?: (crop: { x: number; y: number; w: number; h: number }) => void;
     },
   ): Promise<Blob> {
     const signal = opts.signal;
-    const media = await this.upload([image], signal);
     const h3 = opts.videoModel.startsWith('minimax-h3');
-    // H3 falls back to its 1344×768 widescreen default and ignores exact pixels: ask for the closest preset ratio ("1:1", "3:4", …)
-    const h3Size = h3 && opts.width && opts.height ? h3Preset(opts.width, opts.height).ratio : undefined;
+    // Sogni's API renders H3 only at 1344×768 or 768×1344 (it ignores any size it is sent), cutting other shapes:
+    // pad the image to that shape with a blurred fill, and crop the image area back out of the video afterwards
+    let upload = image;
+    let padded = '';
+    if (h3 && opts.width && opts.height) {
+      const canvas = opts.width >= opts.height ? 1344 / 768 : 768 / 1344;
+      if (Math.abs(Math.log(opts.width / opts.height / canvas)) > 0.03) {
+        const p = await padToRatio(image, canvas);
+        upload = p.blob;
+        opts.onCrop?.(p.crop);
+        padded = canvas > 1 ? 'padded to 7:4, cropped back' : 'padded to 4:7, cropped back';
+      }
+    }
+    const media = await this.upload([upload], signal);
     // MiniMax H3 needs its first-and-last-frame variant for a loop
     const videoModel = h3 && opts.loop ? opts.videoModel.replace('-i2v-', '-flf2v-') : opts.videoModel;
     const args: Record<string, unknown> = {
@@ -240,7 +253,7 @@ export class SogniImageBackend implements ImageBackend {
       frameRole: opts.loop ? 'both' : 'start',
       ...(opts.loop ? { endImageIndex: -1 } : {}),
       // the others take a short-side target and keep the image's ratio
-      ...(h3 ? { targetResolution: 768, ...(h3Size ? { aspectRatio: h3Size } : {}) } : { targetResolution: 480 }),
+      ...(h3 ? { targetResolution: 768 } : { targetResolution: 480 }),
     };
     const { wf, id } = await this.workflow('animate_photo', args, media, { signal, onProgress: opts.onProgress }, 30);
     let urls = videoUrls(wf, media);
@@ -260,7 +273,7 @@ export class SogniImageBackend implements ImageBackend {
     }
     // what Sogni says it rendered (sizes, resolution, model), for the animation's Info
     console.info('Sogni animate_photo workflow:', id, wf);
-    opts.onDetails?.({ sogniWorkflow: id, sent: `${args.videoModel} · ${args.aspectRatio ?? `${args.targetResolution}p`}`, ...sizeHints(wf) });
+    opts.onDetails?.({ sogniWorkflow: id, sent: `${args.videoModel} · ${args.targetResolution}p`, ...(padded ? { padded } : {}), ...sizeHints(wf) });
     const blob = await (await apiFetch(via(this.conn, urls[0]), { signal })).blob();
     opts.onProgress?.(1);
     return blob;
@@ -449,27 +462,13 @@ function videoUrls(root: unknown, inputs: { url: string }[], anywhere = false): 
 }
 
 /**
- * MiniMax H3's size presets (as on the Sogni website) that the API's ratio format can name. Sogni's workflow handler
- * ignores exact pixels for H3 and renders its 1344×768 default, so H3 is asked for one of these ratios instead.
+ * The video size after the H3 workaround: H3 renders 1344×768 (768×1344 for portrait images), and the image's own area
+ * is cropped back out of it, e.g. 768×768 for a square image.
  */
-const H3_PRESETS = [
-  { ratio: '1:1', width: 768, height: 768 },
-  { ratio: '4:3', width: 1024, height: 768 },
-  { ratio: '3:4', width: 768, height: 1024 },
-  { ratio: '16:9', width: 1024, height: 576 },
-  { ratio: '9:16', width: 576, height: 1024 },
-];
-
-/** The H3 preset closest to the image's shape. */
-export function h3Preset(width: number, height: number): { ratio: string; width: number; height: number } {
-  const want = Math.log(width / height);
-  return [...H3_PRESETS].sort((a, b) => Math.abs(Math.log(a.width / a.height) - want) - Math.abs(Math.log(b.width / b.height) - want))[0];
-}
-
-/** The size H3 is expected to render for an image (its closest preset). */
 export function h3VideoSize(width: number, height: number): { width: number; height: number } {
-  const p = h3Preset(width, height);
-  return { width: p.width, height: p.height };
+  const [VW, VH] = width >= height ? [1344, 768] : [768, 1344];
+  const r = width / height;
+  return r < VW / VH ? { width: Math.round(VH * r), height: VH } : { width: VW, height: Math.round(VW / r) };
 }
 
 /**

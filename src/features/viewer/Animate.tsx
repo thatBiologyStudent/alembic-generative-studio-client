@@ -138,8 +138,10 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
     try {
       setStage(`${conn.name} is rendering the video…`);
       let details: Record<string, string> = {};
+      let crop: { x: number; y: number; w: number; h: number } | undefined;
       const video = await backend.animate(image.blob, {
         onDetails: (d) => (details = d),
+        onCrop: (c) => (crop = c),
         prompt: p.prompt.trim() || DEFAULT_PROMPT,
         model,
         duration,
@@ -155,6 +157,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         maxEdge: p.edge,
         quality: p.quality,
         pingPong,
+        crop,
         signal: job.abort.signal,
         onProgress: (x) => useUI.getState().updateJob(job.id, { progress: 0.85 + x * 0.15 }),
       });

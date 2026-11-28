@@ -81,6 +81,32 @@ export async function coverResize(blob: Blob, width: number, height: number): Pr
   return canvasToBlob(c, 'image/png');
 }
 
+/**
+ * Places the image in the middle of a canvas with the given ratio (width / height), the free space filled with a blurred,
+ * darkened copy of the image. Returns a JPEG and where the image sits (fractions of the canvas), to crop it back out.
+ */
+export async function padToRatio(blob: Blob, ratio: number): Promise<{ blob: Blob; crop: { x: number; y: number; w: number; h: number } }> {
+  const bmp = await createImageBitmap(blob);
+  const iw = bmp.width, ih = bmp.height;
+  // grow one side only: the image keeps its pixels
+  const W = iw / ih < ratio ? Math.round(ih * ratio) : iw;
+  const H = iw / ih < ratio ? ih : Math.round(iw / ratio);
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  // background: the image stretched to cover, blurred and darkened
+  const s = Math.max(W / iw, H / ih);
+  ctx.filter = `blur(${Math.round(Math.max(W, H) / 40)}px) brightness(0.6)`;
+  ctx.drawImage(bmp, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+  ctx.filter = 'none';
+  const x = Math.round((W - iw) / 2), y = Math.round((H - ih) / 2);
+  ctx.drawImage(bmp, x, y);
+  bmp.close();
+  return { blob: await canvasToBlob(c, 'image/jpeg', 0.92), crop: { x: x / W, y: y / H, w: iw / W, h: ih / H } };
+}
+
 export const makeThumb = (blob: Blob) => resizeBlob(blob, 384, 'image/webp', 0.8);
 
 /** Re-encode as PNG, optionally at an exact size. */

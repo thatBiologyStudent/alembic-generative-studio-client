@@ -11,6 +11,8 @@ export interface AnimWebpOptions {
   maxSeconds?: number;
   /** play forward then backward, so a clip that doesn't end on its first frame still loops without a jump */
   pingPong?: boolean;
+  /** keep only this part of each frame (fractions of the video's width / height), e.g. the image area of a padded upload */
+  crop?: { x: number; y: number; w: number; h: number };
   signal?: AbortSignal;
   onProgress?: (p: number) => void;
 }
@@ -33,9 +35,15 @@ export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Prom
     });
     const dur = Math.min(Number.isFinite(el.duration) ? el.duration : 0, o.maxSeconds ?? Infinity);
     if (!dur || !el.videoWidth) throw new Error('The video has no frames.');
-    const scale = Math.min(1, o.maxEdge / Math.max(el.videoWidth, el.videoHeight));
-    const w = Math.max(1, Math.round(el.videoWidth * scale));
-    const h = Math.max(1, Math.round(el.videoHeight * scale));
+    // source rect in video pixels (the whole frame, or the crop)
+    const c = o.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+    const sx = Math.round(c.x * el.videoWidth);
+    const sy = Math.round(c.y * el.videoHeight);
+    const sw = Math.max(1, Math.round(c.w * el.videoWidth));
+    const sh = Math.max(1, Math.round(c.h * el.videoHeight));
+    const scale = Math.min(1, o.maxEdge / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -49,7 +57,7 @@ export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Prom
       // the middle of each frame's time slot, so the last frame never sits past the end
       await seek(el, Math.min(dur - 0.001, (i + 0.5) / o.fps));
       ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(el, 0, 0, w, h);
+      ctx.drawImage(el, sx, sy, sw, sh, 0, 0, w, h);
       const still = await canvasToBlob(canvas, 'image/webp', o.quality);
       if (still.type !== 'image/webp') throw new Error('This browser cannot save WebP images (use Chrome, Edge or Firefox).');
       frames.push(new Uint8Array(await still.arrayBuffer()));

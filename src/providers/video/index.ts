@@ -28,6 +28,7 @@ class SogniVideo implements VideoBackend {
       signal: o.signal,
       onProgress: o.onProgress,
       onDetails: o.onDetails,
+      onCrop: o.onCrop,
     });
   }
 }
