@@ -227,10 +227,8 @@ export class SogniImageBackend implements ImageBackend {
     const signal = opts.signal;
     const media = await this.upload([image], signal);
     const h3 = opts.videoModel.startsWith('minimax-h3');
-    // H3 renders inside a 1344×768 budget on a 32 px grid and falls back to widescreen when no size is given:
-    // ask for the image's own shape in exact pixels (short side 768, shrunk to fit the budget)
-    const s = h3 && opts.width && opts.height ? h3VideoSize(opts.width, opts.height) : undefined;
-    const h3Size = s ? `${s.width}x${s.height}` : undefined;
+    // H3 falls back to its 1344×768 widescreen default and ignores exact pixels: ask for the closest preset ratio ("1:1", "3:4", …)
+    const h3Size = h3 && opts.width && opts.height ? h3Preset(opts.width, opts.height).ratio : undefined;
     // MiniMax H3 needs its first-and-last-frame variant for a loop
     const videoModel = h3 && opts.loop ? opts.videoModel.replace('-i2v-', '-flf2v-') : opts.videoModel;
     const args: Record<string, unknown> = {
@@ -450,15 +448,28 @@ function videoUrls(root: unknown, inputs: { url: string }[], anywhere = false): 
   return [...new Set(found)].sort((a, b) => +/\.(mp4|webm|mov)(\?|$)/i.test(b) - +/\.(mp4|webm|mov)(\?|$)/i.test(a));
 }
 
-/** The size asked of MiniMax H3 for an image: its shape with a 768 short side, inside the 1344×768 budget, on a 32 px grid. */
+/**
+ * MiniMax H3's size presets (as on the Sogni website) that the API's ratio format can name. Sogni's workflow handler
+ * ignores exact pixels for H3 and renders its 1344×768 default, so H3 is asked for one of these ratios instead.
+ */
+const H3_PRESETS = [
+  { ratio: '1:1', width: 768, height: 768 },
+  { ratio: '4:3', width: 1024, height: 768 },
+  { ratio: '3:4', width: 768, height: 1024 },
+  { ratio: '16:9', width: 1024, height: 576 },
+  { ratio: '9:16', width: 576, height: 1024 },
+];
+
+/** The H3 preset closest to the image's shape. */
+export function h3Preset(width: number, height: number): { ratio: string; width: number; height: number } {
+  const want = Math.log(width / height);
+  return [...H3_PRESETS].sort((a, b) => Math.abs(Math.log(a.width / a.height) - want) - Math.abs(Math.log(b.width / b.height) - want))[0];
+}
+
+/** The size H3 is expected to render for an image (its closest preset). */
 export function h3VideoSize(width: number, height: number): { width: number; height: number } {
-  const r = width / height;
-  let w = r >= 1 ? 768 * r : 768;
-  let h = r >= 1 ? 768 : 768 / r;
-  const fit = Math.min(1, Math.sqrt((1344 * 768) / (w * h)));
-  w = Math.max(32, Math.floor((w * fit) / 32) * 32);
-  h = Math.max(32, Math.floor((h * fit) / 32) * 32);
-  return { width: w, height: h };
+  const p = h3Preset(width, height);
+  return { width: p.width, height: p.height };
 }
 
 /**
