@@ -9,6 +9,8 @@ export interface AnimWebpOptions {
   quality: number;
   /** stop after this many seconds of video (default: all of it) */
   maxSeconds?: number;
+  /** play forward then backward, so a clip that doesn't end on its first frame still loops without a jump */
+  pingPong?: boolean;
   signal?: AbortSignal;
   onProgress?: (p: number) => void;
 }
@@ -53,7 +55,9 @@ export async function videoToAnimatedWebp(video: Blob, o: AnimWebpOptions): Prom
       frames.push(new Uint8Array(await still.arrayBuffer()));
       o.onProgress?.((i + 1) / count);
     }
-    return { blob: muxAnimatedWebp(frames, w, h, 1000 / o.fps), width: w, height: h, frames: frames.length };
+    // ping-pong: the way back skips both ends, so no frame is shown twice in a row
+    const all = o.pingPong && frames.length > 2 ? [...frames, ...frames.slice(1, -1).reverse()] : frames;
+    return { blob: muxAnimatedWebp(all, w, h, 1000 / o.fps), width: w, height: h, frames: all.length };
   } finally {
     el.removeAttribute('src');
     el.load();

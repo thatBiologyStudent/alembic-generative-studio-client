@@ -1,58 +1,55 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Film, Wand2 } from 'lucide-react';
 import { db, type ImageRecord, type Project } from '../../db/schema';
 import { saveImage } from '../../db/repo';
-import { SogniImageBackend } from '../../providers/image/sogni';
+import { defaultVideoModel, snapDuration, videoBackendFor, type VideoModel } from '../../providers/video';
 import { videoToAnimatedWebp } from '../../lib/animwebp';
 import { useUI } from '../../store/ui';
 import { Spinner } from '../../components/common';
 import { askVision } from '../../agent/vision';
-
-/** Sogni image-to-video models covered by the Unlimited plan (open models; Seedance and Wan 3 are vendor models, not offered). */
-const VIDEO_MODELS = [
-  { id: 'ltx25', name: 'LTX 2.5', note: 'Sogni default, good motion' },
-  { id: 'ltx23', name: 'LTX 2.3', note: 'previous LTX' },
-  { id: 'wan22', name: 'WAN 2.2', note: 'up to 10 s' },
-  { id: 'minimax-h3-fasth3-i2v-turbo', name: 'MiniMax H3 Turbo', note: 'clips are at least ~5 s' },
-];
 
 const DEFAULT_PROMPT =
   'Subtle idle animation: the character breathes slowly, blinks, and hair and clothes sway gently. The pose stays the same. Static camera, no zoom.';
 
 interface Prefs {
   prompt: string;
-  model: string;
+  connId?: string;
+  /** chosen video model per connection */
+  models: Record<string, string>;
   duration: number;
   loop: boolean;
   fps: number;
   edge: number;
   quality: number;
 }
-const DEFAULTS: Prefs = { prompt: DEFAULT_PROMPT, model: 'ltx25', duration: 5, loop: true, fps: 12, edge: 384, quality: 0.8 };
+const DEFAULTS: Prefs = { prompt: DEFAULT_PROMPT, models: {}, duration: 5, loop: true, fps: 12, edge: 384, quality: 0.8 };
 const KEY = 'alembic.animatePrefs';
 
 function loadPrefs(): Prefs {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { ...DEFAULTS, ...raw, models: raw.models ?? {} };
   } catch {
     return DEFAULTS;
   }
 }
 
 const HELPER_SYSTEM = [
-  'You write motion prompts for an image-to-video model (LTX / WAN / MiniMax) that animates a still image.',
+  'You write motion prompts for an image-to-video model (LTX / WAN / MiniMax / Veo / Kling…) that animates a still image.',
   'Never describe what the image already shows (the model sees it): describe only what MOVES, how, the camera, and the mood of the motion.',
   'Present tense, concrete verbs, one short paragraph of 2-4 sentences. Fit the motion to the clip length: one main action beat for clips up to ~6 s.',
   'No sound, no dialogue, no on-screen text. No new objects or characters appearing.',
   'Answer with the prompt only: no title, no quotes, no explanation.',
 ].join('\n');
 
-/** Animate tab: image → short silent Sogni video → looping animated WebP, saved as a new image. */
+/** Animate tab: image → short silent video (Sogni, OpenRouter or NanoGPT) → looping animated WebP, saved as a new image. */
 export function AnimateTab({ project, image }: { project: Project; image: ImageRecord }) {
-  const conns = useLiveQuery(() => db.connections.filter((c) => c.imageApi === 'sogni').toArray(), []);
+  const all = useLiveQuery(() => db.connections.toArray(), []);
+  const conns = useMemo(() => (all ?? []).filter((c) => videoBackendFor(c)), [all]);
   const [p, setP] = useState<Prefs>(loadPrefs);
-  const [connId, setConnId] = useState<string>();
+  const [models, setModels] = useState<VideoModel[]>();
+  const [modelsError, setModelsError] = useState('');
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState('');
   const [writing, setWriting] = useState(false);
@@ -68,17 +65,34 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       return n;
     });
 
-  if (!conns) return null;
-  const conn = conns.find((c) => c.id === connId) ?? conns[0];
-  if (!conn)
+  const conn = conns.find((c) => c.id === p.connId) ?? conns[0];
+  const backend = useMemo(() => (conn ? videoBackendFor(conn) : undefined), [conn]);
+
+  useEffect(() => {
+    let live = true;
+    setModels(undefined);
+    setModelsError('');
+    backend
+      ?.listModels()
+      .then((m) => live && setModels(m))
+      .catch((e) => live && setModelsError((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [backend]);
+
+  if (!all) return null;
+  if (!conn || !backend)
     return (
       <p className="text-xs text-muted">
-        Animating uses Sogni AI&rsquo;s image-to-video models. Add a Sogni connection in Settings (an Unlimited plan covers LTX, WAN 2.2 and MiniMax H3).
+        Animating needs a provider with image-to-video: Sogni AI (an Unlimited plan covers LTX, WAN 2.2 and MiniMax H3), OpenRouter or NanoGPT. Add one in Settings.
       </p>
     );
 
+  const model = models?.find((m) => m.id === p.models[conn.id]) ?? (models ? defaultVideoModel(models) : undefined);
+  const duration = model ? snapDuration(model, p.duration) : p.duration;
+  const pingPong = p.loop && model?.loop === 'pingpong';
   const animated = image.params?.animated === true;
-  const maxDur = p.model === 'wan22' ? 10 : 20;
 
   /** The project's chat model looks at the image and writes a motion prompt (from the user's idea when one is typed). */
   const suggest = async () => {
@@ -88,10 +102,12 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       const text = await askVision(
         project,
         image.id,
-        `Write the motion prompt for a ${Math.max(2, Math.min(maxDur, p.duration))}-second clip of this image.\n` +
-          (p.loop
+        `Write the motion prompt for a ${duration}-second clip of this image.\n` +
+          (p.loop && !pingPong
             ? 'It must loop seamlessly: the clip starts and ends on exactly this image, so every motion returns to the starting pose (idle motion, a gesture that comes back, swaying, breathing). Keep the camera static.\n'
-            : 'The clip starts on this image and may end somewhere else.\n') +
+            : pingPong
+              ? 'The clip is played forward and then backward as a loop, so use smooth motion that also looks natural in reverse (no walking off, no one-way actions like throwing). Keep the camera static.\n'
+              : 'The clip starts on this image and may end somewhere else.\n') +
           'It is used as an animated profile picture for a role-playing character card: keep the character recognisable and in frame, motion lively but not chaotic.\n' +
           (idea ? `The user wants this motion: ${idea}\nTurn it into a good motion prompt, keeping their idea.` : 'Pick motion that suits the character and the scene: personality, idle habits, hair, clothes, light or particles in the scene.'),
         (t) => set({ prompt: t }),
@@ -107,15 +123,16 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
   };
 
   const run = async () => {
+    if (!model) return;
     setBusy(true);
     const ui = useUI.getState();
     const job = ui.addJob({ projectId: project.id, label: `Animating: ${p.prompt}`, count: 1 });
     try {
-      setStage('Sogni is rendering the video…');
-      const video = await new SogniImageBackend(conn).animate(image.blob, {
+      setStage(`${conn.name} is rendering the video…`);
+      const video = await backend.animate(image.blob, {
         prompt: p.prompt.trim() || DEFAULT_PROMPT,
-        videoModel: p.model,
-        duration: Math.max(2, Math.min(maxDur, p.duration)),
+        model,
+        duration,
         loop: p.loop,
         signal: job.abort.signal,
         onProgress: (x) => useUI.getState().updateJob(job.id, { progress: x * 0.85 }),
@@ -125,21 +142,22 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         fps: p.fps,
         maxEdge: p.edge,
         quality: p.quality,
+        pingPong,
         signal: job.abort.signal,
         onProgress: (x) => useUI.getState().updateJob(job.id, { progress: 0.85 + x * 0.15 }),
       });
       const rec = await saveImage(project.id, out.blob, {
         op: 'animate',
         prompt: p.prompt,
-        backend: 'Sogni AI',
-        model: VIDEO_MODELS.find((m) => m.id === p.model)?.name ?? p.model,
+        backend: conn.name,
+        model: model.name,
         parentId: image.id,
         params: {
           animated: true,
           frames: out.frames,
           fps: p.fps,
           duration: `${(out.frames / p.fps).toFixed(1)} s`,
-          loop: p.loop,
+          loop: p.loop ? (pingPong ? 'forward and back' : 'first = last frame') : false,
           from: `${image.width}×${image.height}`,
           sizeKB: Math.round(out.blob.size / 1024),
         },
@@ -173,31 +191,56 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         <textarea className="input h-20 w-full resize-y" value={p.prompt} disabled={writing} onChange={(e) => set({ prompt: e.target.value })} />
       </div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        {conns.length > 1 && (
-          <label>
-            <div className="mb-1 text-muted">Connection</div>
-            <select className="input py-0.5" value={conn.id} onChange={(e) => setConnId(e.target.value)}>
-              {conns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <label>
-          <div className="mb-1 text-muted">Video model</div>
-          <select className="input py-0.5" value={p.model} onChange={(e) => set({ model: e.target.value })}>
-            {VIDEO_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.note})
+          <div className="mb-1 text-muted">Provider</div>
+          <select className="input py-0.5" value={conn.id} onChange={(e) => set({ connId: e.target.value })}>
+            {conns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
               </option>
             ))}
           </select>
         </label>
+        <label className="min-w-0 max-w-full">
+          <div className="mb-1 text-muted">Video model</div>
+          {models ? (
+            <select className="input max-w-full py-0.5" value={model?.id ?? ''} onChange={(e) => set({ models: { ...p.models, [conn.id]: e.target.value } })}>
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                  {m.note ? ` (${m.note})` : ''}
+                  {m.loop === 'pingpong' ? ' · first frame only' : ''}
+                </option>
+              ))}
+            </select>
+          ) : modelsError ? (
+            <span className="text-red-400">Could not load the models: {modelsError}</span>
+          ) : (
+            <span className="text-muted">
+              <Spinner /> loading…
+            </span>
+          )}
+        </label>
         <label>
           <div className="mb-1 text-muted">Length (s)</div>
-          <input className="input w-14 py-0.5" type="number" min={2} max={maxDur} value={p.duration} onChange={(e) => set({ duration: +e.target.value || 5 })} />
+          {model?.durations?.length ? (
+            <select className="input py-0.5" value={duration} onChange={(e) => set({ duration: +e.target.value })}>
+              {model.durations.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className="input w-14 py-0.5"
+              type="number"
+              min={model?.minDuration ?? 2}
+              max={model?.maxDuration ?? 20}
+              value={p.duration}
+              onChange={(e) => set({ duration: +e.target.value || 5 })}
+            />
+          )}
         </label>
         <label>
           <div className="mb-1 text-muted">FPS</div>
@@ -230,15 +273,17 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       </div>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={p.loop} onChange={(e) => set({ loop: e.target.checked })} />
-        Seamless loop (the image is the first and the last frame)
+        {pingPong
+          ? 'Seamless loop: this model only takes a first frame, so the clip plays forward, then backward'
+          : 'Seamless loop (the image is the first and the last frame)'}
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn-primary" disabled={busy} onClick={() => void run()}>
+        <button className="btn-primary" disabled={busy || !model} onClick={() => void run()}>
           {busy ? <Spinner /> : <Film size={14} />} Animate
         </button>
         <span className="text-[11px] text-muted">
           {stage ||
-            `Silent 480p video on Sogni, then a looping animated WebP of about ${p.duration * p.fps} frames. Videos use more of your daily Sogni capacity than images. The original stays as it is.`}
+            `A silent low-resolution ${duration} s clip, then a looping animated WebP of about ${duration * p.fps * (pingPong ? 2 : 1)} frames. The original stays as it is.`}
         </span>
       </div>
     </div>
