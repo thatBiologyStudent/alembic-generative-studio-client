@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Film } from 'lucide-react';
+import { Film, Wand2 } from 'lucide-react';
 import { db, type ImageRecord, type Project } from '../../db/schema';
 import { saveImage } from '../../db/repo';
 import { SogniImageBackend } from '../../providers/image/sogni';
 import { videoToAnimatedWebp } from '../../lib/animwebp';
 import { useUI } from '../../store/ui';
 import { Spinner } from '../../components/common';
+import { askVision } from '../../agent/vision';
 
 /** Sogni image-to-video models covered by the Unlimited plan (open models; Seedance and Wan 3 are vendor models, not offered). */
 const VIDEO_MODELS = [
@@ -39,6 +40,14 @@ function loadPrefs(): Prefs {
   }
 }
 
+const HELPER_SYSTEM = [
+  'You write motion prompts for an image-to-video model (LTX / WAN / MiniMax) that animates a still image.',
+  'Never describe what the image already shows (the model sees it): describe only what MOVES, how, the camera, and the mood of the motion.',
+  'Present tense, concrete verbs, one short paragraph of 2-4 sentences. Fit the motion to the clip length: one main action beat for clips up to ~6 s.',
+  'No sound, no dialogue, no on-screen text. No new objects or characters appearing.',
+  'Answer with the prompt only: no title, no quotes, no explanation.',
+].join('\n');
+
 /** Animate tab: image → short silent Sogni video → looping animated WebP, saved as a new image. */
 export function AnimateTab({ project, image }: { project: Project; image: ImageRecord }) {
   const conns = useLiveQuery(() => db.connections.filter((c) => c.imageApi === 'sogni').toArray(), []);
@@ -46,6 +55,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
   const [connId, setConnId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState('');
+  const [writing, setWriting] = useState(false);
   const { toast, setViewing } = useUI.getState();
   const set = (q: Partial<Prefs>) =>
     setP((old) => {
@@ -69,6 +79,32 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
 
   const animated = image.params?.animated === true;
   const maxDur = p.model === 'wan22' ? 10 : 20;
+
+  /** The project's chat model looks at the image and writes a motion prompt (from the user's idea when one is typed). */
+  const suggest = async () => {
+    setWriting(true);
+    const idea = p.prompt.trim() && p.prompt.trim() !== DEFAULT_PROMPT ? p.prompt.trim() : '';
+    try {
+      const text = await askVision(
+        project,
+        image.id,
+        `Write the motion prompt for a ${Math.max(2, Math.min(maxDur, p.duration))}-second clip of this image.\n` +
+          (p.loop
+            ? 'It must loop seamlessly: the clip starts and ends on exactly this image, so every motion returns to the starting pose (idle motion, a gesture that comes back, swaying, breathing). Keep the camera static.\n'
+            : 'The clip starts on this image and may end somewhere else.\n') +
+          'It is used as an animated profile picture for a role-playing character card: keep the character recognisable and in frame, motion lively but not chaotic.\n' +
+          (idea ? `The user wants this motion: ${idea}\nTurn it into a good motion prompt, keeping their idea.` : 'Pick motion that suits the character and the scene: personality, idle habits, hair, clothes, light or particles in the scene.'),
+        (t) => set({ prompt: t }),
+        { maxEdge: 768, system: HELPER_SYSTEM },
+      );
+      set({ prompt: text.replace(/^["'\s]+|["'\s]+$/g, '') || p.prompt });
+    } catch (e) {
+      set({ prompt: p.prompt });
+      toast(`Could not write a motion prompt: ${(e as Error).message}`);
+    } finally {
+      setWriting(false);
+    }
+  };
 
   const run = async () => {
     setBusy(true);
@@ -123,8 +159,18 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
     <div className="space-y-2.5 text-xs">
       {animated && <p className="text-amber-400">This image is already an animation: animating it again starts from its first frame.</p>}
       <div>
-        <div className="mb-1 text-muted">Motion (what moves, not what the image shows)</div>
-        <textarea className="input h-16 w-full resize-y" value={p.prompt} onChange={(e) => set({ prompt: e.target.value })} />
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-muted">Motion (what moves, not what the image shows)</span>
+          <button
+            className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-zinc-400 hover:text-white disabled:opacity-50"
+            disabled={writing || busy}
+            onClick={() => void suggest()}
+            title="The chat model looks at the image and writes a motion prompt. Type a short idea first (e.g. waves, then smirks) to have it expanded."
+          >
+            {writing ? <Spinner /> : <Wand2 size={12} />} Write motion prompt
+          </button>
+        </div>
+        <textarea className="input h-20 w-full resize-y" value={p.prompt} disabled={writing} onChange={(e) => set({ prompt: e.target.value })} />
       </div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         {conns.length > 1 && (
