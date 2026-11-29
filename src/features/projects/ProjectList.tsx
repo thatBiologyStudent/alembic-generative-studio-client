@@ -11,6 +11,7 @@ import { downloadBlob } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI } from '../../store/ui';
 import { asset } from '../../lib/base';
+import { isNative } from '../../lib/native';
 import { BackLink } from '../../components/BackLink';
 import { InstallButton } from '../../components/Pwa';
 
@@ -48,7 +49,7 @@ export function ProjectList() {
             <h1 className="text-base leading-tight whitespace-nowrap">
               <span className="font-semibold">Alembic</span> <span className="font-normal text-muted">Generative Studio</span>
             </h1>
-            <p className="hidden text-xs text-muted sm:block">Bring your own keys · everything stays in this browser</p>
+            <p className="hidden text-xs text-muted sm:block">{isNative ? 'Local projects and media' : 'Bring your own keys · everything stays in this browser'}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +57,7 @@ export function ProjectList() {
           <button className="btn" onClick={() => fileRef.current?.click()}>
             <Upload size={15} /> Import
           </button>
-          <InstallButton />
+          {!isNative && <InstallButton />}
           <button className="btn" onClick={() => openSync('send')} title="Send to or receive from another device">
             <ArrowLeftRight size={15} /> Sync
           </button>

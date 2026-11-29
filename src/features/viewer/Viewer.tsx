@@ -84,6 +84,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
   }, [img]);
 
   if (!img) return null;
+  const isVideo = img.blob.type.startsWith('video/');
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -106,7 +107,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
           {img.seed !== undefined ? ` · seed ${img.seed}` : ''}
         </span>
         <div className="flex-1" />
-        {dramatis && (
+        {dramatis && !isVideo && (
           <button
             className="btn-primary mr-1 shrink-0 px-2.5 py-1 text-xs whitespace-nowrap"
             title={`Send this picture to ${dramatis.characterName} in Dramatis`}
@@ -115,9 +116,11 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
             <Send size={13} /> Use in Dramatis
           </button>
         )}
-        <button className="btn-ghost" title="Use in chat" onClick={() => (attach(project.id, img.id), toast('Attached to chat', 'info'))}>
-          <MessageSquarePlus size={15} />
-        </button>
+        {!isVideo && (
+          <button className="btn-ghost" title="Use in chat" onClick={() => (attach(project.id, img.id), toast('Attached to chat', 'info'))}>
+            <MessageSquarePlus size={15} />
+          </button>
+        )}
         <button className="btn-ghost" title="Favourite" onClick={() => db.images.update(img.id, { favorite: img.favorite ? 0 : 1 })}>
           <Heart size={15} className={img.favorite ? 'fill-pink-500 text-pink-500' : ''} />
         </button>
@@ -131,7 +134,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
           className="btn-ghost text-red-400"
           title="Delete"
           onClick={async () => {
-            if (!confirm('Delete this image?')) return;
+            if (!confirm(isVideo ? 'Delete this video from the gallery?' : 'Delete this image?')) return;
             const next = ids && ids.length > 1 ? ids[(idx + 1) % ids.length] : undefined;
             await deleteImage(img.id);
             setViewing(project.id, next !== img.id ? next : undefined);
@@ -144,18 +147,20 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
       <div ref={stage} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#09090b]">
         {url && fit.w > 0 && (
           <div className="checker relative shadow-2xl" style={{ width: fit.w, height: fit.h }}>
-            {tab === 'cutout' ? (
+            {isVideo ? (
+              <video src={url} controls playsInline className="absolute inset-0 h-full w-full" />
+            ) : tab === 'cutout' ? (
               <CutoutStage image={img} />
             ) : (
               <img src={url} alt={img.prompt ?? ''} className="absolute inset-0 h-full w-full select-none" draggable={false} />
             )}
-            {tab === 'crop' && <CropStage image={img} width={fit.w} height={fit.h} />}
-            {tab === 'edit' && <MaskCanvas key={img.id} ref={mask} width={img.width} height={img.height} brush={brush} erase={erase} />}
+            {!isVideo && tab === 'crop' && <CropStage image={img} width={fit.w} height={fit.h} />}
+            {!isVideo && tab === 'edit' && <MaskCanvas key={img.id} ref={mask} width={img.width} height={img.height} brush={brush} erase={erase} />}
           </div>
         )}
       </div>
 
-      <ActionsPanel
+      {!isVideo && <ActionsPanel
         project={project}
         image={img}
         tab={tab}
@@ -165,7 +170,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
         setBrush={setBrush}
         erase={erase}
         setErase={setErase}
-      />
+      />}
     </div>
   );
 }

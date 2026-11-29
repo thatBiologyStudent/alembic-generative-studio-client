@@ -9,6 +9,8 @@ import { Modal, Spinner } from '../../components/common';
 import { SyncReceiver, SyncSender, type SyncState } from '../../sync/peer';
 import type { RestoreReport } from '../../db/backup';
 
+import { isNative } from '../../lib/native';
+
 declare const __SYNC_PUBLIC_URL__: string;
 
 type Tab = 'send' | 'receive';
@@ -38,7 +40,7 @@ const isLocalPage = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.
 
 /** The address a phone should open for a code: the hosted app when this is a local copy relaying to it. */
 function receiveUrl(code: string) {
-  const base = isLocalPage() && __SYNC_PUBLIC_URL__ ? __SYNC_PUBLIC_URL__ : location.origin + BASE;
+  const base = (isNative || isLocalPage()) && __SYNC_PUBLIC_URL__ ? __SYNC_PUBLIC_URL__ : location.origin + BASE;
   return `${base}${base.endsWith('/') ? '' : '/'}?sync=${encodeURIComponent(code)}`;
 }
 

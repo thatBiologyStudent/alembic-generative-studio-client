@@ -1,4 +1,6 @@
+import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import { PROXY_PATH } from './base';
+import { isNative } from './native';
 
 export class ApiError extends Error {
   constructor(
@@ -16,24 +18,29 @@ export function trimUrl(u: string) {
 
 /** Rewrites a provider URL to go through the app's own proxy (/api/proxy) when the provider has useProxy on. */
 export function via(conn: { useProxy?: boolean }, url: string): string {
-  if (!conn.useProxy) return url;
+  if (isNative || !conn.useProxy) return url;
   return `${location.origin}${PROXY_PATH}?url=${encodeURIComponent(url)}`;
 }
 
 let proxyAvailable: Promise<boolean> | undefined;
 /** True when this page is served by the bundled server (start.bat / npm run dev) or a Vercel deployment with api/proxy. */
 export function checkProxy(): Promise<boolean> {
+  if (isNative) return Promise.resolve(false);
   proxyAvailable ??= fetch(`${PROXY_PATH}?health=1`)
     .then(async (r) => r.ok && (await r.text()) === 'ok')
     .catch(() => false);
   return proxyAvailable;
 }
 
+export function providerFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return isNative && /^https?:/i.test(url) ? nativeFetch(url, init) : fetch(url, init);
+}
+
 /** fetch wrapper that turns failures into readable messages (CORS vs auth vs http). */
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await providerFetch(url, init);
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     let origin = url;
@@ -44,7 +51,9 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
       /* keep */
     }
     throw new ApiError(
-      `Could not reach ${origin}. Either the server is offline, the URL is wrong, or it blocks cross-origin (CORS) requests from ${location.origin} — try enabling "Route through proxy" for this provider.`,
+      isNative
+        ? `Could not reach ${origin} from this device: ${String(e)}`
+        : `Could not reach ${origin}. Either the server is offline, the URL is wrong, or it blocks cross-origin (CORS) requests from ${location.origin} — try enabling "Route through proxy" for this provider.`,
       undefined,
       'network',
     );

@@ -2,7 +2,7 @@
  * Minimal MCP client over Streamable HTTP (JSON-RPC 2.0, answers as JSON or a server-sent event stream).
  * Enough for tools/list and tools/call; no server-to-client requests, resources or prompts.
  */
-import { ApiError, via } from './http';
+import { ApiError, providerFetch, via } from './http';
 
 export interface McpTool {
   name: string;
@@ -78,7 +78,7 @@ export class McpClient {
     if (msg.method !== 'initialize') headers['MCP-Protocol-Version'] = this.protocol;
     let res: Response;
     try {
-      res = await fetch(via(this.o, this.o.url), { method: 'POST', headers, body: JSON.stringify(msg), signal });
+      res = await providerFetch(via(this.o, this.o.url), { method: 'POST', headers, body: JSON.stringify(msg), signal });
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
       throw new ApiError(`Could not reach ${this.o.label}. Check your connection, and that "Route through proxy" is on for this provider.`, undefined, 'network');

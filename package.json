@@ -8,9 +8,13 @@
         "dev": "vite",
         "build": "tsc -b && vite build",
         "preview": "vite preview",
-        "typecheck": "tsc -b"
+        "typecheck": "tsc -b",
+        "build:native": "tsc -b && vite build --mode native --outDir dist-native",
+        "tauri": "tauri"
     },
     "dependencies": {
+        "@tauri-apps/api": "2.12.0",
+        "@tauri-apps/plugin-http": "^2.9.0",
         "@vercel/analytics": "^1.6.1",
         "dexie": "^4.0.10",
         "dexie-react-hooks": "^1.1.7",
@@ -24,6 +28,7 @@
     },
     "devDependencies": {
         "@tailwindcss/vite": "4.1.14",
+        "@tauri-apps/cli": "^2.13.0",
         "@types/node": "^22.10.1",
         "@types/qrcode": "^1.5.5",
         "@types/react": "^18.3.12",

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Film, Wand2 } from 'lucide-react';
 import { db, type ImageRecord, type Project } from '../../db/schema';
 import { saveImage } from '../../db/repo';
+import { isNative } from '../../lib/native';
 import { closestRatio, defaultVideoModel, estimateVideoSize, fitsImage, snapDuration, videoBackendFor, type VideoModel } from '../../providers/video';
 import { ratioLabel } from '../../lib/size';
 import { videoToAnimatedWebp } from '../../lib/animwebp';
@@ -151,6 +152,17 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         signal: job.abort.signal,
         onProgress: (x) => useUI.getState().updateJob(job.id, { progress: x * 0.85 }),
       });
+      if (isNative) {
+        setStage('Saving the original video…');
+        const original = video.type.startsWith('video/') ? video : new Blob([video], { type: 'video/mp4' });
+        await saveImage(project.id, original, {
+          op: 'animate',
+          prompt: p.prompt,
+          backend: conn.name,
+          model: model.name,
+          parentId: image.id,
+        });
+      }
       setStage('Converting to animated WebP…');
       const out = await videoToAnimatedWebp(video, {
         fps: p.fps,

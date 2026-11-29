@@ -1,5 +1,5 @@
 import type { Connection, ToolCall } from '../../db/schema';
-import { apiFetch, apiJson, trimUrl, via } from '../../lib/http';
+import { apiFetch, apiJson, providerFetch, trimUrl, via } from '../../lib/http';
 import { blobToDataUrl, resizeBlob } from '../../lib/image';
 import { extractModelList, isChatModel } from '../classify';
 import { readSSE } from '../../lib/sse';
@@ -175,7 +175,7 @@ export class OpenAICompatProvider implements LLMProvider {
 async function sogniImages(messages: any[]): Promise<any[]> {
   const fix = async (url: string) => {
     if (!url.startsWith('data:')) return url;
-    const blob = await (await fetch(url)).blob();
+    const blob = await (await providerFetch(url)).blob();
     const bmp = await createImageBitmap(blob);
     const ok = /^image\/(png|jpeg)$/.test(blob.type) && Math.max(bmp.width, bmp.height) <= 1024;
     bmp.close();

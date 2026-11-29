@@ -1,6 +1,7 @@
 import type { Connection } from '../../db/schema';
-import { ApiError, apiFetch, apiJson, checkProxy, trimUrl, via } from '../../lib/http';
+import { ApiError, apiFetch, apiJson, checkProxy, providerFetch, trimUrl, via } from '../../lib/http';
 import { PROXY_PATH } from '../../lib/base';
+import { isNative } from '../../lib/native';
 import type { ProviderDefaults } from '../../lib/recommended';
 import { base64ToBlob, blobToBase64, imageSize, toPng } from '../../lib/image';
 import type { BackendCapabilities, GenContext, GenImage, GenParams, ImageBackend, Img2ImgParams, UpscaleOptions } from './types';
@@ -98,10 +99,11 @@ export class A1111Backend implements ImageBackend {
     } catch {
       /* no model list on this plan */
     }
-    if (this.conn.preset !== 'arliai' || !(await checkProxy())) return undefined;
+    if (this.conn.preset !== 'arliai' || (!isNative && !(await checkProxy()))) return undefined;
     try {
       const page = `https://www.arliai.com/models/image-models/${encodeURIComponent(model)}`;
-      const html = (await (await apiFetch(`${location.origin}${PROXY_PATH}?url=${encodeURIComponent(page)}`)).text()).replace(/\\"/g, '"');
+      const source = isNative ? page : `${location.origin}${PROXY_PATH}?url=${encodeURIComponent(page)}`;
+      const html = (await (await apiFetch(source)).text()).replace(/\\"/g, '"');
       const rec = /"recommendedSampler":(\{[^{}]*\})/.exec(html)?.[1];
       const pick = (k: string) => num(new RegExp(`"${k}":([\\d.]+)`).exec(html)?.[1]);
       return read({ recommendedSampler: rec ? JSON.parse(rec) : undefined, maxSteps: pick('maxSteps'), maxCfgScale: pick('maxCfgScale') });
@@ -165,7 +167,7 @@ export class A1111Backend implements ImageBackend {
     };
     void poll();
     const onAbort = () => {
-      if (!hosted) fetch(this.u(`/sdapi/v1/interrupt`), { method: 'POST', headers: this.headers() }).catch(() => {});
+      if (!hosted) providerFetch(this.u(`/sdapi/v1/interrupt`), { method: 'POST', headers: this.headers() }).catch(() => {});
     };
     ctx?.signal?.addEventListener('abort', onAbort);
     try {

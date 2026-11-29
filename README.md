@@ -6,6 +6,8 @@
 
 <p align="center">A bring-your-own-key, local-first studio for AI image generation.</p>
 
+For the Windows and Android builds, see [Alembic Studio Local](LOCAL-APP.md).
+
 <p align="center">
   <a href="https://thatbio.vercel.app/tools/alembic/"><img src="https://img.shields.io/badge/Try_here-%E2%86%92-b8742a?style=for-the-badge" alt="Try here"></a>
 </p>

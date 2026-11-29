@@ -8,6 +8,7 @@ import { CHAT_API_LABEL, IMAGE_API_LABEL, isLocalUrl, PRESETS, presetById, type 
 import { fetchModelList, forgetModelLists, type ModelKind } from '../../providers/models';
 import { Field, Modal, Spinner } from '../../components/common';
 import { checkProxy } from '../../lib/http';
+import { isNative } from '../../lib/native';
 import { uid } from '../../lib/id';
 import { BING_SPEC, FLOW_SPEC, SidecarStatus } from './FlowSidecarStatus';
 import { cloudflareBase } from '../../providers/image/cloudflare';
@@ -264,7 +265,7 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
           </label>
         )}
 
-        {!noNet && (
+        {!isNative && !noNet && (
           <label className={`flex items-start gap-2 rounded-lg border border-line p-3 text-sm ${proxyOk ? '' : 'opacity-60'}`}>
             <input type="checkbox" className="mt-0.5" checked={!!c.useProxy} disabled={!proxyOk && !c.useProxy} onChange={(e) => set({ useProxy: e.target.checked })} />
             <span>
@@ -391,7 +392,8 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
 }
 
 function PresetPicker({ onPick, onClose }: { onPick: (p: Preset) => void; onClose: () => void }) {
-  const groups = [...new Set(PRESETS.map((p) => p.group))];
+  const presets = isNative ? PRESETS.filter((p) => p.imageApi !== 'flow-sidecar' && p.imageApi !== 'bing-sidecar' && p.imageApi !== 'openart') : PRESETS;
+  const groups = [...new Set(presets.map((p) => p.group))];
   return (
     <Modal title="Add provider" onClose={onClose} wide>
       <div className="space-y-4">
@@ -399,7 +401,7 @@ function PresetPicker({ onPick, onClose }: { onPick: (p: Preset) => void; onClos
           <div key={g}>
             <div className="label">{g}</div>
             <div className="grid grid-cols-3 gap-2">
-              {PRESETS.filter((p) => p.group === g).map((p) => (
+              {presets.filter((p) => p.group === g).map((p) => (
                 <button key={p.id} className="rounded-lg border border-line bg-panel2 px-3 py-2 text-left hover:border-accent" onClick={() => onPick(p)}>
                   <div className="text-sm font-medium">{p.name}</div>
                   <div className="mt-0.5 flex gap-1 text-[10px]">

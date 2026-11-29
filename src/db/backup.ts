@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { isNativeOutputSetting } from '../lib/nativeOutput';
 import { db, type Connection } from './schema';
 import { collectProject, deleteProject, restoreProjectData, setSetting, type ProjectExport } from './repo';
 
@@ -19,7 +20,8 @@ interface BackupFile {
 /** settings that are caches or machine-specific and should not travel */
 // output / outputDir: auto-save target belongs to one device (a folder on this PC, or downloads)
 // oauth:<id> holds sign-in tokens: those stay on the device where you signed in (sign in again on another device)
-const SKIP_SETTING = (key: string) => key.startsWith('models:') || key.startsWith('oauth:') || key === 'outputDir' || key === 'output' || key === 'bootstrapped';
+
+const SKIP_SETTING = (key: string) => isNativeOutputSetting(key) || key.startsWith('models:') || key.startsWith('oauth:') || key === 'outputDir' || key === 'output' || key === 'bootstrapped';
 
 export async function exportAll(includeKeys: boolean): Promise<Blob> {
   return exportSelection({ projectIds: 'all', providers: true, settings: true, includeKeys });

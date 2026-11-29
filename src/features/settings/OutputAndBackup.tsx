@@ -19,7 +19,31 @@ import {
 import { downloadBlob } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI } from '../../store/ui';
+import { flushNativeOutput, nativeOutputRoot, useNativeOutput } from '../../lib/nativeOutput';
 import { Spinner } from '../../components/common';
+
+export function NativeOutputSection() {
+  const [root, setRoot] = useState<string>();
+  const [locationError, setLocationError] = useState<string>();
+  const pending = useNativeOutput((s) => s.pending);
+  const error = useNativeOutput((s) => s.error);
+  useEffect(() => {
+    void nativeOutputRoot().then(setRoot, (reason) => setLocationError(String(reason)));
+  }, []);
+
+  return (
+    <section className="card p-5 text-sm">
+      <h2 className="mb-2 flex items-center gap-2 font-semibold">
+        <HardDrive size={18} className="text-accent2" /> Media output
+      </h2>
+      <p className="text-xs text-muted">Alembic saves every image and video in its project’s folder.</p>
+      {root && <p className="mt-2 break-all select-all font-mono text-xs">{root}</p>}
+      {pending > 0 && <p className="mt-2 text-xs text-muted">Files waiting to save: {pending}</p>}
+      {(locationError || error) && <p className="mt-2 text-xs text-red-400" role="alert">{locationError || error}</p>}
+      {error && <button className="btn mt-2" onClick={() => void flushNativeOutput()}>Retry saving</button>}
+    </section>
+  );
+}
 
 export function OutputSection() {
   const stored = useLiveQuery(() => getSetting<OutputSettings>('output'), []);

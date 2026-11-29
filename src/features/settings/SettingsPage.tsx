@@ -7,8 +7,9 @@ import { deleteConnection } from '../../db/repo';
 import { presetById } from '../../providers/presets';
 import { forgetModelLists } from '../../providers/models';
 import { checkProxy } from '../../lib/http';
+import { isNative } from '../../lib/native';
 import { ConnectionDialog } from './ConnectionDialog';
-import { BackupSection, OutputSection } from './OutputAndBackup';
+import { BackupSection, NativeOutputSection, OutputSection } from './OutputAndBackup';
 import { BASE } from '../../lib/base';
 import { BackLink } from '../../components/BackLink';
 
@@ -38,10 +39,12 @@ export function SettingsPage() {
       <main className="mx-auto max-w-3xl space-y-5 p-6">
         <div className="rounded-xl border border-violet-900/60 bg-violet-950/30 p-4 text-sm text-violet-100">
           <div className="mb-1 flex items-center gap-1.5 font-medium">
-            <Check size={15} /> Keys never leave your browser
+            <Check size={15} /> {isNative ? 'Keys are stored on this device' : 'Keys never leave your browser'}
           </div>
-          API keys and all projects are stored in this browser's IndexedDB. Requests go directly from this page to each provider — or, for providers with
-          “Route through proxy” on, via this app’s own server{proxyOk === false ? ' (not available on this host)' : ''}.
+          {isNative ? 'Alembic sends provider requests directly from this device.' : (
+            <>API keys and projects are stored in this browser’s IndexedDB. Requests go directly to each provider or through the app server when
+              “Route through proxy” is enabled{proxyOk === false ? ' (unavailable on this host)' : ''}.</>
+          )}
         </div>
 
         <section className="card p-5">
@@ -61,7 +64,7 @@ export function SettingsPage() {
                     {c.name}
                     {c.chatApi && <span className="rounded bg-sky-900/50 px-1.5 text-[10px] text-sky-300">chat</span>}
                     {c.imageApi && <span className="rounded bg-violet-900/50 px-1.5 text-[10px] text-violet-300">images</span>}
-                    {c.useProxy && (
+                    {!isNative && c.useProxy && (
                       <span className="flex items-center gap-0.5 rounded bg-zinc-800 px-1.5 text-[10px] text-zinc-400">
                         <Shuffle size={9} /> proxy
                       </span>
@@ -91,7 +94,7 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <OutputSection />
+        {isNative ? <NativeOutputSection /> : <OutputSection />}
         <BackupSection />
 
         <section className="card p-5 text-sm">

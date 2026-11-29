@@ -1,5 +1,5 @@
 import type { Connection } from '../../db/schema';
-import { apiFetch, apiJson, sleep, trimUrl, via } from '../../lib/http';
+import { apiFetch, apiJson, providerFetch, sleep, trimUrl, via } from '../../lib/http';
 import { uid } from '../../lib/id';
 import { imageSize, toPng } from '../../lib/image';
 import type { BackendCapabilities, GenContext, GenImage, GenParams, ImageBackend, Img2ImgParams, UpscaleOptions } from './types';
@@ -133,7 +133,7 @@ export class ComfyBackend implements ImageBackend {
         signal: ctx?.signal,
       });
       const id = r.prompt_id;
-      const onAbort = () => fetch(this.u(`/interrupt`), { method: 'POST', headers: this.headers() }).catch(() => {});
+      const onAbort = () => providerFetch(this.u(`/interrupt`), { method: 'POST', headers: this.headers() }).catch(() => {});
       ctx?.signal?.addEventListener('abort', onAbort);
       try {
         while (true) {

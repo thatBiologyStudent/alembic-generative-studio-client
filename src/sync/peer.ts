@@ -7,6 +7,10 @@
  * keys only when chosen) goes straight from one browser to the other, encrypted by WebRTC (DTLS).
  */
 import { asset } from '../lib/base';
+import { providerFetch } from '../lib/http';
+import { isNative } from '../lib/native';
+
+declare const __SYNC_PUBLIC_URL__: string;
 import { exportSelection, restoreAll, type ExportSelection, type RestoreReport } from '../db/backup';
 
 const ICE_SERVERS: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -41,10 +45,11 @@ export interface SyncState {
 type Listener = (s: SyncState) => void;
 
 async function api<T>(init: { method: 'GET'; code: string } | { method: 'POST'; body: object }): Promise<T> {
-  const url = asset('api/sync') + (init.method === 'GET' ? `?code=${encodeURIComponent(init.code)}` : '');
+  const relay = isNative ? `${__SYNC_PUBLIC_URL__}api/sync` : asset('api/sync');
+  const url = relay + (init.method === 'GET' ? `?code=${encodeURIComponent(init.code)}` : '');
   let r: Response;
   try {
-    r = await fetch(url, init.method === 'GET' ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) });
+    r = await providerFetch(url, init.method === 'GET' ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) });
   } catch {
     throw new Error('The sync server could not be reached. Check your internet connection.');
   }

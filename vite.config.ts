@@ -93,9 +93,9 @@ function studioProxy(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // Serve from a sub-path when hosted inside another site, e.g. APP_BASE=/tools/alembic/ (default: site root).
-  base: process.env.APP_BASE || '/',
+  base: mode === 'native' ? '/' : process.env.APP_BASE || '/',
   plugins: [
     react(),
     tailwindcss(),
@@ -104,6 +104,7 @@ export default defineConfig({
     // Installable app + offline app shell. Only the app's own files are cached: provider calls and
     // /api/proxy always go to the network. Paths follow `base`, so sub-path hosting works too.
     VitePWA({
+      disable: mode === 'native',
       registerType: 'prompt',
       injectRegister: false, // registered from React (src/components/Pwa.tsx) to show an update notice
       manifest: {
@@ -138,4 +139,4 @@ export default defineConfig({
   },
   server: { port: 5178, host: 'localhost' },
   preview: { port: 5178, host: 'localhost' },
-});
+}));

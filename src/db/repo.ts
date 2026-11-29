@@ -1,7 +1,9 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import { db, DEFAULT_GEN, type Connection, type ImageRecord, type Message, type ModelRef, type Project } from './schema';
 import { uid } from '../lib/id';
-import { extFromType, imageSize, makeThumb } from '../lib/image';
+import { isNative } from '../lib/native';
+import { enqueueNativeOutput, flushNativeOutput } from '../lib/nativeOutput';
+import { extFromType, imageSize, makeThumb, makeVideoPreview, typeFromMediaFile } from '../lib/image';
 
 export async function createProject(name: string): Promise<Project> {
   const now = Date.now();
@@ -48,20 +50,26 @@ export async function saveImage(
   blob: Blob,
   meta: Omit<ImageRecord, 'id' | 'projectId' | 'blob' | 'thumb' | 'width' | 'height' | 'createdAt'>,
 ): Promise<ImageRecord> {
-  const [size, thumb] = await Promise.all([imageSize(blob), makeThumb(blob)]);
+  const preview = blob.type.startsWith('video/')
+    ? await makeVideoPreview(blob)
+    : await Promise.all([imageSize(blob), makeThumb(blob)]).then(([size, thumb]) => ({ ...size, thumb }));
   const rec: ImageRecord = {
     id: uid(),
     projectId,
     blob,
-    thumb,
-    width: size.width,
-    height: size.height,
+    ...preview,
     createdAt: Date.now(),
     ...meta,
   };
-  await db.images.add(rec);
-  const p = await db.projects.get(projectId);
-  if (p) await updateProject(projectId, { coverImageId: rec.id });
+  await db.transaction('rw', db.projects, db.images, db.settings, async () => {
+    await db.images.add(rec);
+    const p = await db.projects.get(projectId);
+    if (p) {
+      await enqueueNativeOutput(p, [rec]);
+      await updateProject(projectId, { coverImageId: rec.id });
+    }
+  });
+  void flushNativeOutput();
   return rec;
 }
 
@@ -160,10 +168,11 @@ export async function restoreProjectData(data: ProjectExport, entries: Record<st
   for (const i of data.images) {
     const bytes = entries[i.file];
     if (!bytes) continue;
-    const type = i.file.endsWith('.jpg') ? 'image/jpeg' : i.file.endsWith('.webp') ? 'image/webp' : 'image/png';
+    const type = typeFromMediaFile(i.file);
     const blob = new Blob([bytes as BlobPart], { type });
     const { file: _f, ...rest } = i;
-    images.push({ ...rest, id: imgMap.get(i.id)!, projectId: pid, parentId: mapImg(i.parentId), blob, thumb: await makeThumb(blob) });
+    const thumb = type.startsWith('video/') ? (await makeVideoPreview(blob)).thumb : await makeThumb(blob);
+    images.push({ ...rest, id: imgMap.get(i.id)!, projectId: pid, parentId: mapImg(i.parentId), blob, thumb });
   }
   const messages: Message[] = data.messages.map((m) => ({
     ...m,
@@ -193,11 +202,13 @@ export async function restoreProjectData(data: ProjectExport, entries: Record<st
     }
   }
 
-  await db.transaction('rw', db.projects, db.messages, db.images, async () => {
+  await db.transaction('rw', db.projects, db.messages, db.images, db.settings, async () => {
     await db.projects.add(project);
     await db.images.bulkAdd(images);
     await db.messages.bulkAdd(messages);
+    if (isNative) await enqueueNativeOutput(project, images);
   });
+  void flushNativeOutput();
   return project;
 }
 

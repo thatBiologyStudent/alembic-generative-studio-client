@@ -123,6 +123,7 @@ function JobTile({ job }: { job: Job }) {
 
 const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
   const url = useBlobUrl(img.thumb);
+  const isVideo = img.blob.type.startsWith('video/');
   const { setViewing, attach, toast } = useUI.getState();
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const dramatis = useDramatis((s) => s.session);
@@ -130,13 +131,13 @@ const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
     <div
       className="group checker relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-line hover:border-accent"
       onClick={() => setViewing(img.projectId, img.id)}
-      draggable
+      draggable={!isVideo}
       onDragStart={(e) => e.dataTransfer.setData('application/x-studio-image', img.id)}
     >
       {url && <img src={url} alt={img.prompt ?? ''} className="h-full w-full object-cover" loading="lazy" draggable={false} />}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
       {img.op !== 'txt2img' && (
-        <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-zinc-300">{img.op}</span>
+        <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-zinc-300">{isVideo ? 'video' : img.op}</span>
       )}
       {img.favorite ? <Heart size={14} className="absolute top-1.5 right-1.5 fill-pink-500 text-pink-500" /> : null}
       {img.params?.check === 'fail' && (
@@ -156,7 +157,7 @@ const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
       )}
       <div className="absolute right-1.5 bottom-1.5 left-1.5 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
         <span className="min-w-0 flex-1 truncate text-[11px] text-zinc-200">{img.prompt}</span>
-        {dramatis && (
+        {dramatis && !isVideo && (
           <IconBtn title="Use in Dramatis" onClick={(e) => (stop(e), void pickForDramatis(img.blob))}>
             <Send size={13} />
           </IconBtn>
@@ -166,16 +167,18 @@ const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
             <Check size={13} />
           </IconBtn>
         )}
-        <IconBtn title="Use in chat" onClick={(e) => (stop(e), attach(img.projectId, img.id), toast('Attached to chat', 'info'))}>
-          <MessageSquarePlus size={13} />
-        </IconBtn>
+        {!isVideo && (
+          <IconBtn title="Use in chat" onClick={(e) => (stop(e), attach(img.projectId, img.id), toast('Attached to chat', 'info'))}>
+            <MessageSquarePlus size={13} />
+          </IconBtn>
+        )}
         <IconBtn title="Favourite" onClick={(e) => (stop(e), db.images.update(img.id, { favorite: img.favorite ? 0 : 1 }))}>
           <Heart size={13} className={img.favorite ? 'fill-pink-500 text-pink-500' : ''} />
         </IconBtn>
         <IconBtn title="Download" onClick={(e) => (stop(e), downloadBlob(img.blob, `${img.id}.${extFromType(img.blob.type)}`))}>
           <Download size={13} />
         </IconBtn>
-        <IconBtn title="Delete" onClick={(e) => (stop(e), confirm('Delete this image?') && deleteImage(img.id))}>
+        <IconBtn title="Delete" onClick={(e) => (stop(e), confirm(isVideo ? 'Delete this video from the gallery?' : 'Delete this image?') && deleteImage(img.id))}>
           <Trash2 size={13} />
         </IconBtn>
       </div>

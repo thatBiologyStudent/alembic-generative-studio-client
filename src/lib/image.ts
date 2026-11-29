@@ -152,8 +152,55 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+const mediaTypes: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+  avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon',
+  mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska',
+  ogv: 'video/ogg', m4v: 'video/x-m4v', '3gp': 'video/3gpp', avi: 'video/x-msvideo',
+};
+
 export function extFromType(type: string) {
-  if (type.includes('jpeg')) return 'jpg';
-  if (type.includes('webp')) return 'webp';
-  return 'png';
+  const mime = type.toLowerCase().split(';')[0].trim();
+  if (mime === 'image/jpg') return 'jpg';
+  return Object.keys(mediaTypes).find((ext) => mediaTypes[ext] === mime)
+    ?? (/^video\/[a-z0-9]{1,8}$/.test(mime) ? mime.slice(6) : /^video\//.test(mime) ? 'mp4' : 'png');
+}
+
+export function typeFromMediaFile(file: string) {
+  const ext = file.toLowerCase().split('.').pop();
+  return ext === 'jpeg' ? 'image/jpeg' : mediaTypes[ext ?? ''] ?? 'image/png';
+}
+
+export async function makeVideoPreview(blob: Blob): Promise<{ width: number; height: number; thumb: Blob }> {
+  const url = URL.createObjectURL(blob);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    const hasFrame = await new Promise<boolean>((resolve) => {
+      const finish = (ok: boolean) => {
+        clearTimeout(timeout);
+        video.onloadeddata = null;
+        video.onerror = null;
+        resolve(ok);
+      };
+      const timeout = setTimeout(() => finish(false), 5000);
+      video.onloadeddata = () => finish(true);
+      video.onerror = () => finish(false);
+      video.src = url;
+    });
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 360;
+    const scale = Math.min(1, 384 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    if (hasFrame) canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return { width, height, thumb: await canvasToBlob(canvas, 'image/webp', 0.8) };
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
 }

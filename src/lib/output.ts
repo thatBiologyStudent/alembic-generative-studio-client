@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isNative } from './native';
 import { db, type ImageRecord } from '../db/schema';
 import { getSetting, setSetting } from '../db/repo';
 import { downloadBlob, extFromType } from './image';
@@ -183,6 +184,7 @@ async function saveOne(img: ImageRecord, s: OutputSettings): Promise<boolean> {
  * (used when onlyPassed is on and the image was held back).
  */
 export async function autoSave(img: ImageRecord, phase: 'created' | 'passed' = 'created', heldForCheck = false): Promise<void> {
+  if (isNative) return;
   const s = await getOutputSettings();
   if (s.mode === 'off') return;
   if (img.op === 'upload' && !s.includeUploads) return;
@@ -218,6 +220,7 @@ export async function flushPending() {
 
 /** True when images should be held back until they pass the check. */
 export async function holdUntilChecked(): Promise<boolean> {
+  if (isNative) return false;
   const s = await getOutputSettings();
   return s.mode !== 'off' && s.onlyPassed;
 }

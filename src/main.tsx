@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
 import './index.css';
 import { ProjectList } from './features/projects/ProjectList';
 import { Workspace } from './features/workspace/Workspace';
@@ -17,17 +17,26 @@ import { cleanupPendingSignIns } from './lib/oauth';
 import { DramatisBridge } from './components/DramatisBridge';
 import { initDramatisBridge } from './lib/dramatis';
 import { ErrorBoundary } from './components/CrashScreen';
+import { isNative } from './lib/native';
+import { flushNativeOutput } from './lib/nativeOutput';
 
 // the app started: the startup watchdog in index.html can stand down
 (window as any).__alembicBooted = true;
 void ensureDemoConnections();
 cleanupPendingSignIns();
-initDramatisBridge();
+if (isNative) {
+  void flushNativeOutput();
+  window.addEventListener('focus', () => void flushNativeOutput());
+} else {
+  initDramatisBridge();
+}
+
+const Router = isNative ? HashRouter : BrowserRouter;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
-    <BrowserRouter basename={BASE.replace(/\/+$/, '') || undefined}>
+    <Router basename={isNative ? undefined : BASE.replace(/\/+$/, '') || undefined}>
       <Routes>
         <Route path="/" element={<ProjectList />} />
         <Route path="/p/:id" element={<Workspace />} />
@@ -36,12 +45,14 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<ProjectList />} />
       </Routes>
       <Toasts />
-      <OutputFolderBanner />
-      <PwaUpdatePrompt />
       <SyncDialogHost />
-      <SiteAnalytics />
-      <DramatisBridge />
-    </BrowserRouter>
+      {!isNative && <>
+        <OutputFolderBanner />
+        <PwaUpdatePrompt />
+        <SiteAnalytics />
+        <DramatisBridge />
+      </>}
+    </Router>
     </ErrorBoundary>
   </React.StrictMode>,
 );

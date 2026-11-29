@@ -9,3 +9,7 @@ dist
 .DS_Store
 Thumbs.db
 .app-version
+
+/dist-native/
+/src-tauri/target/
+/src-tauri/gen/schemas/
