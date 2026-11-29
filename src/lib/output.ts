@@ -179,6 +179,38 @@ async function saveOne(img: ImageRecord, s: OutputSettings): Promise<boolean> {
 }
 
 /**
+ * The images were deleted in Alembic: their saved files (and .json sidecars) go too, when they were saved to the output
+ * folder and Alembic still has access to it. Downloads can't be taken back. `projectGone` also removes the then empty
+ * project folder. Never asks for permission: without access the files simply stay.
+ */
+export async function removeSaved(images: ImageRecord[], projectName: string | undefined, projectGone = false): Promise<void> {
+  if (isNative || !images.length) return;
+  const s = await getOutputSettings();
+  if (s.mode !== 'folder') return;
+  const root = await getHandle();
+  if (!root || !(await hasAccess(root))) return;
+  try {
+    let dir: FileSystemDirectoryHandle = root;
+    if (s.perProject) {
+      try {
+        dir = await root.getDirectoryHandle(safeName(projectName ?? 'project'));
+      } catch {
+        return; // never saved (or the project was renamed since)
+      }
+    }
+    for (const img of images) {
+      for (const name of [`${fileBase(img)}.${extFromType(img.blob.type)}`, `${fileBase(img)}.json`]) {
+        await dir.removeEntry(name).catch(() => {});
+      }
+    }
+    // only removes the folder when nothing else is left in it
+    if (s.perProject && projectGone) await root.removeEntry(safeName(projectName ?? 'project')).catch(() => {});
+  } catch (e) {
+    useOutput.setState({ lastError: `Could not remove saved files: ${(e as Error).message}` });
+  }
+}
+
+/**
  * Saves a freshly generated image according to the output settings.
  * phase 'created' = right after generation; 'passed' = after it passed the AI check
  * (used when onlyPassed is on and the image was held back).

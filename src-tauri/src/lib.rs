@@ -1,4 +1,6 @@
 mod media;
+#[cfg(desktop)]
+mod relay;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -12,14 +14,67 @@ pub fn run() {
         }
     }));
 
-    builder
+    let builder = builder
         .plugin(tauri_plugin_http::init())
-        .plugin(media::init())
+        .plugin(media::init());
+
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            use tauri::Manager;
+            app.manage(relay::start());
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                blend_title_bar(&window);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             media::media_output_root,
+        media::choose_media_output_root,
+        media::reset_media_output_root,
+            media::choose_media_output_root,
+            media::reset_media_output_root,
             media::stage_media_chunk,
-            media::publish_media
-        ])
+            media::publish_media,
+            media::place_media,
+            media::remove_media,
+            relay::sidecar_relay,
+            relay::open_relay_page,
+            media::open_external
+        ]);
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        media::media_output_root,
+        media::choose_media_output_root,
+        media::reset_media_output_root,
+        media::stage_media_chunk,
+        media::publish_media,
+        media::place_media,
+        media::remove_media,
+        media::open_external
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("failed to run Alembic Studio Local");
+}
+
+/// Paints the Windows 11 title bar in the app's background colour (#0c0c0f) with light text, so it blends in.
+#[cfg(windows)]
+fn blend_title_bar(window: &tauri::WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE};
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd = hwnd.0 as windows_sys::Win32::Foundation::HWND;
+    // COLORREF is 0x00BBGGRR
+    let caption: u32 = 0x000f0c0c;
+    let text: u32 = 0x00e6e4e4;
+    let dark: i32 = 1;
+    unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, &dark as *const _ as _, 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR as u32, &caption as *const _ as _, 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR as u32, &text as *const _ as _, 4);
+    }
 }

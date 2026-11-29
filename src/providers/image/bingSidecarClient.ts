@@ -1,5 +1,8 @@
 /** Talks to the Bing Image Sidecar Orchestrator extension through its page bridge (window.postMessage, protocol v1). */
 
+import { isNativeDesktop } from '../../lib/native';
+import { RelayError, relayNoExtensionMsg, relaySend } from '../../lib/sidecarRelay';
+
 export const BING_SIDECAR_PROTOCOL = 1;
 export const BING_ASPECTS = ['1:1', '3:2', '2:3'] as const;
 export const BING_DEFAULT_MODELS = ['MAI-Image-2.6-Flash'];
@@ -52,6 +55,7 @@ interface RequestOptions {
 }
 
 const notInstalledMsg = () =>
+  isNativeDesktop ? relayNoExtensionMsg('Bing Image Sidecar') :
   BING_SIDECAR_ORIGINS.includes(window.location.origin)
     ? 'Bing Image Sidecar is not installed or not active on this page. Install the Bing Image Sidecar Orchestrator extension and reload Alembic.'
     : `Bing Image Sidecar only connects to Alembic on ${BING_SIDECAR_ORIGINS.join(', ')}. This page runs on ${window.location.origin}.`;
@@ -92,7 +96,12 @@ export function bingSidecarRequest<T>(action: string, params: object = {}, opts:
     if (opts.signal?.aborted) return onAbort();
     opts.signal?.addEventListener('abort', onAbort);
     window.addEventListener('message', onMessage);
-    window.postMessage({ __bingSidecar: 'request', id, action, params }, window.location.origin);
+    const request = { __bingSidecar: 'request', id, action, params };
+    if (!isNativeDesktop) return window.postMessage(request, window.location.origin);
+    relaySend(request, 'Bing Image Sidecar').catch((e) => {
+      cleanup();
+      reject(e instanceof RelayError ? new BingSidecarError(e.code, e.message) : e);
+    });
   });
 }
 
@@ -141,7 +150,7 @@ export function bingErrorMessage(e: BingSidecarError): string {
       return `No Bing Image Creator tab is open. Open ${BING_CREATE_URL}.`;
     case 'EXTENSION_RELOADED':
     case 'DISCONNECTED':
-      return 'The Bing Image Sidecar extension was reloaded or updated. Refresh this page.';
+      return 'The Bing Image Sidecar extension was reloaded or updated. ' + (isNativeDesktop ? 'Reload the relay tab in your browser.' : 'Refresh this page.');
     case 'BUSY':
       return 'Bing Image Sidecar is still busy with another generation. Try again when it has finished.';
     case 'BING_ERROR':

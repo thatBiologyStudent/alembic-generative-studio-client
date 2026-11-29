@@ -257,12 +257,12 @@ function Row({
         {sub && <span className="ml-1.5 text-zinc-600">{sub}</span>}
       </button>
       {onRemove && (
-        <button className="rounded p-0.5 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-400" title="Remove hand-added model" onClick={onRemove}>
+        <button className="rounded p-0.5 text-zinc-600 touch-show opacity-0 group-hover:opacity-100 hover:text-red-400" title="Remove hand-added model" onClick={onRemove}>
           <X size={12} />
         </button>
       )}
       {onStar && (
-        <button className={`rounded p-0.5 ${fav ? 'text-amber-400' : 'text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-amber-300'}`} title={fav ? 'Unfavourite' : 'Favourite'} onClick={onStar}>
+        <button className={`rounded p-0.5 ${fav ? 'text-amber-400' : 'text-zinc-600 touch-show opacity-0 group-hover:opacity-100 hover:text-amber-300'}`} title={fav ? 'Unfavourite' : 'Favourite'} onClick={onStar}>
           <Star size={12} className={fav ? 'fill-current' : ''} />
         </button>
       )}

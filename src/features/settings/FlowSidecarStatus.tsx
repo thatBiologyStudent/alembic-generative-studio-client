@@ -3,6 +3,8 @@ import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, XCircle } from 'l
 import { flowReadiness, FLOW_SIDECAR_REPO } from '../../providers/image/flowSidecarClient';
 import { bingReadiness, BING_SIDECAR_REPO } from '../../providers/image/bingSidecarClient';
 import { Spinner } from '../../components/common';
+import { isNativeDesktop } from '../../lib/native';
+import { openRelayPage, RELAY_PAGE } from '../../lib/sidecarRelay';
 import { isNewerVersion, latestRelease, type LatestRelease } from '../../lib/githubRelease';
 
 /** What a browser-extension provider (Flow Sidecar, Bing Sidecar) reports about itself. */
@@ -116,6 +118,14 @@ export function SidecarStatus({ spec, onModels }: { spec: SidecarSpec; onModels?
         <div className="min-w-0 flex-1 space-y-1 leading-relaxed">
           <div>{checking || !state ? `Checking ${spec.name}…` : linkify(state.message)}</div>
           {state?.hello && state.level !== 'error' && <div className="text-muted">{spec.okHint}</div>}
+          {isNativeDesktop && state?.level !== 'ok' && (
+            <div className="flex flex-wrap items-center gap-2 text-muted">
+              <span>Desktop app: {spec.name} connects through the relay tab at {RELAY_PAGE}. Open it in the browser that has the extension and keep it open.</span>
+              <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => void openRelayPage().then(() => setTimeout(() => void check(), 2500))}>
+                <ExternalLink size={11} /> Open relay tab
+              </button>
+            </div>
+          )}
           {notInstalled && (
             <a className="inline-flex items-center gap-1 text-accent2 hover:underline" href={spec.repoUrl} target="_blank" rel="noreferrer">
               Get the {spec.name} extension <ExternalLink size={10} />

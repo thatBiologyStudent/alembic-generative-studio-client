@@ -1,6 +1,10 @@
 # Tauri invokes this app plugin and reads its arguments by reflection.
 -keep class com.alembicstudio.local.MediaOutputPlugin { *; }
 -keep class com.alembicstudio.local.PublishMediaArgs { *; }
+-keep class com.alembicstudio.local.PlaceMediaArgs { *; }
+-keep class com.alembicstudio.local.RemoveMediaArgs { *; }
+-keep class com.alembicstudio.local.MediaFileArg { *; }
+-keep class com.alembicstudio.local.OpenUrlArgs { *; }
 
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the

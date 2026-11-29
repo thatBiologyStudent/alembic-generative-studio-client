@@ -14,6 +14,7 @@ import { asset } from '../../lib/base';
 import { isNative } from '../../lib/native';
 import { BackLink } from '../../components/BackLink';
 import { InstallButton } from '../../components/Pwa';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function ProjectList() {
   const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray(), []);
@@ -133,7 +134,7 @@ function ProjectCard({ project }: { project: Project }) {
         </div>
       </Link>
       <button
-        className="absolute top-2 right-2 rounded-md bg-black/60 p-1 opacity-0 transition group-hover:opacity-100"
+        className="absolute top-2 right-2 rounded-md bg-black/60 p-1 touch-show opacity-0 transition group-hover:opacity-100"
         onClick={() => setMenu((m) => !m)}
         aria-label="Project menu"
       >
@@ -161,7 +162,7 @@ function ProjectCard({ project }: { project: Project }) {
             className="btn-ghost w-full justify-start text-red-400"
             onClick={async () => {
               setMenu(false);
-              if (confirm(`Delete "${project.name}" and all its images? This cannot be undone.`)) await deleteProject(project.id);
+              if (await askConfirm(`Delete "${project.name}" and all its images? This cannot be undone.`)) await deleteProject(project.id);
             }}
           >
             <Trash2 size={14} /> Delete

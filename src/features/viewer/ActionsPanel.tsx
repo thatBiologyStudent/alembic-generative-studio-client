@@ -43,6 +43,7 @@ import type { MaskHandle } from './MaskCanvas';
 import { CutoutTab } from './Cutout';
 import { CropTab } from './Crop';
 import { AnimateTab } from './Animate';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export type ActionTab = 'info' | 'edit' | 'img2img' | 'crop' | 'animate' | 'cutout' | 'character' | 'style' | 'pose' | 'describe' | 'upscale';
 
@@ -509,7 +510,7 @@ function CharacterTab({ project, image, caps }: TabProps) {
                   <button
                     className="rounded-full p-0.5 text-zinc-500 hover:text-red-400"
                     onClick={async () => {
-                      if (!confirm(`Delete the character preset "${c.name}"? It is removed from all projects.`)) return;
+                      if (!(await askConfirm(`Delete the character preset "${c.name}"? It is removed from all projects.`))) return;
                       if (on) await setPresetActive(project, 'character', c.id, false);
                       await deletePreset('character', c.id);
                     }}

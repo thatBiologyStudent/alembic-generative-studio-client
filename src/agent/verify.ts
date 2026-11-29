@@ -11,6 +11,7 @@ import { extractCharacterPrompt } from './prompts';
 import type { LLMPart } from '../providers/llm/types';
 import { afterGenerate } from './sprite';
 import { describeRecommended, mismatch, recommendedFor } from '../lib/recommended';
+import { moveNativeOutput } from '../lib/nativeOutput';
 
 export interface CheckResult {
   ok: boolean;
@@ -194,6 +195,8 @@ export async function checkImage(
   await db.images.update(img.id, {
     params: { ...img.params, check: res.skipped ? 'skipped' : res.ok ? 'pass' : 'fail', ...(res.issues ? { checkNote: res.issues } : {}) },
   });
+  // the app saves every image at once: a rejected one moves into the project's rejected/ folder
+  if (!res.ok && !res.skipped) void moveNativeOutput(img, 'rejected');
   return res;
 }
 
@@ -418,6 +421,7 @@ export async function approveImage(img: ImageRecord): Promise<void> {
   await db.images.update(img.id, { params });
   const rec = { ...img, params };
   void autoSave(rec, 'passed');
+  void moveNativeOutput(rec, '');
   if (typeof img.params?.sprite === 'string') afterGenerate(img.projectId, [rec]);
 }
 

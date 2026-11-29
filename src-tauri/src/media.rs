@@ -49,7 +49,7 @@ fn stage_path<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<PathBuf, Strin
 }
 
 #[cfg(windows)]
-fn projects_dir() -> Result<PathBuf, String> {
+fn default_projects_dir() -> Result<PathBuf, String> {
     let executable = std::env::current_exe().map_err(error)?;
     let root = executable
         .parent()
@@ -57,14 +57,123 @@ fn projects_dir() -> Result<PathBuf, String> {
     Ok(root.join("projects"))
 }
 
+/// where the folder the user picked is remembered (inside the app's data folder)
+#[cfg(windows)]
+fn root_setting<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    Ok(app.path().app_config_dir().map_err(error)?.join("media-output-root.txt"))
+}
+
+#[cfg(windows)]
+fn custom_projects_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let text = fs::read_to_string(root_setting(app).ok()?).ok()?;
+    let path = PathBuf::from(text.trim());
+    (path.is_absolute() && !text.trim().is_empty()).then_some(path)
+}
+
+#[cfg(windows)]
+fn projects_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    match custom_projects_dir(app) {
+        Some(path) => Ok(path),
+        None => default_projects_dir(),
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct OutputRoot {
+    root: String,
+    /// a folder the user picked (false = the default)
+    custom: bool,
+    #[serde(default)]
+    cancelled: bool,
+}
+
+#[cfg(windows)]
+fn describe_root<R: Runtime>(app: &AppHandle<R>, cancelled: bool) -> Result<OutputRoot, String> {
+    Ok(OutputRoot {
+        root: projects_dir(app)?.display().to_string(),
+        custom: custom_projects_dir(app).is_some(),
+        cancelled,
+    })
+}
+
+#[cfg(target_os = "android")]
+async fn android_root<R: Runtime>(app: &AppHandle<R>, command: &str) -> Result<OutputRoot, String> {
+    app.state::<AndroidMedia<R>>()
+        .0
+        .run_mobile_plugin_async::<OutputRoot>(command, ())
+        .await
+        .map_err(error)
+}
+
 #[tauri::command]
-pub fn media_output_root() -> Result<String, String> {
+pub async fn media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
     #[cfg(windows)]
-    return Ok(projects_dir()?.display().to_string());
+    return describe_root(&app, false);
     #[cfg(target_os = "android")]
-    return Ok("DCIM/alembic".into());
+    return android_root(&app, "root").await;
     #[cfg(not(any(windows, target_os = "android")))]
-    Err("Native media output is unavailable on this platform.".into())
+    {
+        let _ = app;
+        Err("Native media output is unavailable on this platform.".into())
+    }
+}
+
+/// Lets the user pick the folder project folders are created in.
+#[tauri::command]
+pub async fn choose_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
+    #[cfg(windows)]
+    {
+        let start = projects_dir(&app).ok();
+        let window = app.get_webview_window("main");
+        let picked = tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = rfd::FileDialog::new().set_title("Folder for Alembic projects");
+            if let Some(dir) = start.filter(|d| d.is_dir()) {
+                dialog = dialog.set_directory(dir);
+            }
+            if let Some(window) = window.as_ref() {
+                dialog = dialog.set_parent(window);
+            }
+            dialog.pick_folder()
+        })
+        .await
+        .map_err(error)?;
+        let Some(dir) = picked else { return describe_root(&app, true) };
+        // make sure Alembic can write there before using it
+        let probe = dir.join(".alembic-write-test");
+        fs::write(&probe, b"ok").map_err(|e| format!("Alembic cannot write to {}: {e}", dir.display()))?;
+        let _ = fs::remove_file(probe);
+        let setting = root_setting(&app)?;
+        fs::create_dir_all(setting.parent().ok_or("Missing settings folder.")?).map_err(error)?;
+        fs::write(setting, dir.display().to_string()).map_err(error)?;
+        return describe_root(&app, false);
+    }
+    #[cfg(target_os = "android")]
+    return android_root(&app, "chooseFolder").await;
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = app;
+        Err("Native media output is unavailable on this platform.".into())
+    }
+}
+
+/// Back to the default folder (projects\ next to the app, or DCIM/alembic on Android).
+#[tauri::command]
+pub async fn reset_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
+    #[cfg(windows)]
+    {
+        let setting = root_setting(&app)?;
+        if setting.exists() {
+            fs::remove_file(setting).map_err(error)?;
+        }
+        return describe_root(&app, false);
+    }
+    #[cfg(target_os = "android")]
+    return android_root(&app, "resetFolder").await;
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = app;
+        Err("Native media output is unavailable on this platform.".into())
+    }
 }
 
 #[tauri::command]
@@ -145,7 +254,9 @@ pub async fn publish_media<R: Runtime>(
     extension: String,
     mime: String,
     size: u64,
+    sub: Option<String>,
 ) -> Result<(), String> {
+    let sub = valid_sub(sub)?;
     if !valid_folder(&folder)
         || extension.is_empty()
         || extension.len() > 8
@@ -169,9 +280,18 @@ pub async fn publish_media<R: Runtime>(
 
     #[cfg(windows)]
     {
-        let directory = projects_dir()?.join(&folder);
+        let mut directory = projects_dir(&app)?.join(&folder);
+        if !sub.is_empty() {
+            directory = directory.join(&sub);
+        }
         fs::create_dir_all(&directory).map_err(error)?;
-        fs::rename(stage, directory.join(name)).map_err(error)
+        let target = directory.join(name);
+        // a folder on another drive can't take a rename: copy, then drop the staged file
+        if fs::rename(&stage, &target).is_err() {
+            fs::copy(&stage, &target).map_err(error)?;
+            let _ = fs::remove_file(&stage);
+        }
+        Ok(())
     }
 
     #[cfg(target_os = "android")]
@@ -180,6 +300,7 @@ pub async fn publish_media<R: Runtime>(
         struct Publish<'a> {
             stage: &'a std::path::Path,
             folder: &'a str,
+            sub: &'a str,
             name: &'a str,
             mime: &'a str,
         }
@@ -190,6 +311,7 @@ pub async fn publish_media<R: Runtime>(
                 Publish {
                     stage: &stage,
                     folder: &folder,
+                    sub: &sub,
                     name: &name,
                     mime: &mime,
                 },
@@ -201,7 +323,184 @@ pub async fn publish_media<R: Runtime>(
 
     #[cfg(not(any(windows, target_os = "android")))]
     {
-        let _ = name;
+        let _ = (name, sub);
         Err("Native media output is unavailable on this platform.".into())
+    }
+}
+
+/// '' (the project folder) or "rejected" (its subfolder for images that failed the AI check)
+fn valid_sub(sub: Option<String>) -> Result<String, String> {
+    match sub.as_deref() {
+        None | Some("") => Ok(String::new()),
+        Some("rejected") => Ok("rejected".into()),
+        Some(_) => Err("Invalid output subfolder.".into()),
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    valid_folder(name) && name.len() <= 100 && name.contains('.')
+}
+
+/// Puts an already saved file into the project folder or its rejected/ subfolder.
+/// true = it is there now; false = it was never saved (the caller writes it).
+#[tauri::command]
+pub async fn place_media<R: Runtime>(
+    app: AppHandle<R>,
+    folder: String,
+    name: String,
+    mime: String,
+    sub: Option<String>,
+) -> Result<bool, String> {
+    let sub = valid_sub(sub)?;
+    if !valid_folder(&folder) || !valid_name(&name) {
+        return Err("Invalid project folder or file name.".into());
+    }
+
+    #[cfg(windows)]
+    {
+        let _ = mime;
+        let project = projects_dir(&app)?.join(&folder);
+        let main = project.join(&name);
+        let rejected = project.join("rejected").join(&name);
+        let (target, other) = if sub.is_empty() { (main, rejected) } else { (rejected, main) };
+        if target.exists() {
+            return Ok(true);
+        }
+        if !other.exists() {
+            return Ok(false);
+        }
+        fs::create_dir_all(target.parent().ok_or("Missing folder.")?).map_err(error)?;
+        fs::rename(&other, &target).map_err(error)?;
+        // leave no empty rejected/ folder behind
+        if sub.is_empty() {
+            let _ = fs::remove_dir(project.join("rejected"));
+        }
+        return Ok(true);
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Serialize)]
+        struct Place<'a> {
+            folder: &'a str,
+            sub: &'a str,
+            name: &'a str,
+            mime: &'a str,
+        }
+        #[derive(serde::Deserialize)]
+        struct Placed {
+            placed: bool,
+        }
+        let r = app
+            .state::<AndroidMedia<R>>()
+            .0
+            .run_mobile_plugin_async::<Placed>(
+                "place",
+                Place { folder: &folder, sub: &sub, name: &name, mime: &mime },
+            )
+            .await
+            .map_err(error)?;
+        return Ok(r.placed);
+    }
+
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = (app, mime, sub);
+        Err("Native media output is unavailable on this platform.".into())
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct MediaFile {
+    name: String,
+    mime: String,
+}
+
+/// Deletes saved files of images deleted in Alembic (from the project folder and rejected/).
+/// project = the whole project was deleted: its folder goes too once it is empty.
+#[tauri::command]
+pub async fn remove_media<R: Runtime>(
+    app: AppHandle<R>,
+    folder: String,
+    files: Vec<MediaFile>,
+    project: bool,
+) -> Result<(), String> {
+    if !valid_folder(&folder) || files.iter().any(|f| !valid_name(&f.name)) {
+        return Err("Invalid project folder or file name.".into());
+    }
+
+    #[cfg(windows)]
+    {
+        let dir = projects_dir(&app)?.join(&folder);
+        let rejected = dir.join("rejected");
+        for f in &files {
+            for path in [dir.join(&f.name), rejected.join(&f.name)] {
+                if path.exists() {
+                    fs::remove_file(&path).map_err(error)?;
+                }
+            }
+        }
+        // remove_dir only removes empty folders: anything the user put there stays
+        let _ = fs::remove_dir(&rejected);
+        if project {
+            let _ = fs::remove_dir(&dir);
+        }
+        return Ok(());
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Serialize)]
+        struct Remove<'a> {
+            folder: &'a str,
+            files: &'a [MediaFile],
+            project: bool,
+        }
+        app.state::<AndroidMedia<R>>()
+            .0
+            .run_mobile_plugin_async::<std::collections::HashMap<String, String>>(
+                "remove",
+                Remove { folder: &folder, files: &files, project },
+            )
+            .await
+            .map_err(error)?;
+        return Ok(());
+    }
+
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = (app, files, project);
+        Err("Native media output is unavailable on this platform.".into())
+    }
+}
+
+/// Opens a web link (or an obtainium:// link) in the system browser / the app that handles it.
+#[tauri::command]
+pub async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("obtainium://")) || url.len() > 2048 {
+        return Err("Only https links can be opened.".into());
+    }
+    #[cfg(windows)]
+    {
+        let _ = app;
+        return std::process::Command::new("explorer").arg(&url).spawn().map(|_| ()).map_err(error);
+    }
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Serialize)]
+        struct Open<'a> {
+            url: &'a str,
+        }
+        app.state::<AndroidMedia<R>>()
+            .0
+            .run_mobile_plugin_async::<std::collections::HashMap<String, String>>("openUrl", Open { url: &url })
+            .await
+            .map_err(error)?;
+        return Ok(());
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = (app, url);
+        Err("Opening links is unavailable on this platform.".into())
     }
 }

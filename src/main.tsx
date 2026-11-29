@@ -18,6 +18,8 @@ import { DramatisBridge } from './components/DramatisBridge';
 import { initDramatisBridge } from './lib/dramatis';
 import { ErrorBoundary } from './components/CrashScreen';
 import { isNative } from './lib/native';
+import { ConfirmHost } from './components/ConfirmDialog';
+import { checkForUpdateOnStart } from './features/settings/AppUpdates';
 import { flushNativeOutput } from './lib/nativeOutput';
 
 // the app started: the startup watchdog in index.html can stand down
@@ -26,6 +28,7 @@ void ensureDemoConnections();
 cleanupPendingSignIns();
 if (isNative) {
   void flushNativeOutput();
+  checkForUpdateOnStart();
   window.addEventListener('focus', () => void flushNativeOutput());
 } else {
   initDramatisBridge();
@@ -45,6 +48,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<ProjectList />} />
       </Routes>
       <Toasts />
+      <ConfirmHost />
       <SyncDialogHost />
       {!isNative && <>
         <OutputFolderBanner />

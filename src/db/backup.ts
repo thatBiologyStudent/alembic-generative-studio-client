@@ -113,7 +113,7 @@ export async function restoreAll(file: Blob, opts: { replaceNewer?: boolean } = 
   for (const p of b.projects) {
     const local = await db.projects.get(p.project.id);
     if (local && opts.replaceNewer && (p.project.updatedAt ?? 0) > (local.updatedAt ?? 0)) {
-      await deleteProject(local.id);
+      await deleteProject(local.id, { keepFiles: true });
       await restoreProjectData(p, entries, true);
       report.projectsUpdated.push(p.project.name);
       continue;

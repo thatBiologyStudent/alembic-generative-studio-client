@@ -8,11 +8,12 @@ import { CHAT_API_LABEL, IMAGE_API_LABEL, isLocalUrl, PRESETS, presetById, type 
 import { fetchModelList, forgetModelLists, type ModelKind } from '../../providers/models';
 import { Field, Modal, Spinner } from '../../components/common';
 import { checkProxy } from '../../lib/http';
-import { isNative } from '../../lib/native';
+import { isNative, isNativeDesktop } from '../../lib/native';
 import { uid } from '../../lib/id';
 import { BING_SPEC, FLOW_SPEC, SidecarStatus } from './FlowSidecarStatus';
 import { cloudflareBase } from '../../providers/image/cloudflare';
 import { OAuthAccount } from './OAuthAccount';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 function fromPreset(p: Preset, proxyOk: boolean): Connection {
   const pageIsLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -83,7 +84,7 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
         className="space-y-3"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!c.chatApi && !c.imageApi) return alert('Enable chat, images, or both.');
+          if (!c.chatApi && !c.imageApi) return void askConfirm('Enable chat, images, or both.', 'OK');
           await saveConnection(current());
           void protectStorage(); // keys are stored here: ask the browser not to evict this site's data
           forgetModelLists(c.id);
@@ -392,7 +393,9 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
 }
 
 function PresetPicker({ onPick, onClose }: { onPick: (p: Preset) => void; onClose: () => void }) {
-  const presets = isNative ? PRESETS.filter((p) => p.imageApi !== 'flow-sidecar' && p.imageApi !== 'bing-sidecar' && p.imageApi !== 'openart') : PRESETS;
+  const presets = isNative
+    ? PRESETS.filter((p) => p.imageApi !== 'openart' && (isNativeDesktop || (p.imageApi !== 'flow-sidecar' && p.imageApi !== 'bing-sidecar')))
+    : PRESETS;
   const groups = [...new Set(presets.map((p) => p.group))];
   return (
     <Modal title="Add provider" onClose={onClose} wide>

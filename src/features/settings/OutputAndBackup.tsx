@@ -19,25 +19,55 @@ import {
 import { downloadBlob } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI } from '../../store/ui';
-import { flushNativeOutput, nativeOutputRoot, useNativeOutput } from '../../lib/nativeOutput';
+import { chooseNativeOutputRoot, flushNativeOutput, nativeOutputRoot, resetNativeOutputRoot, useNativeOutput, type NativeOutputRoot } from '../../lib/nativeOutput';
 import { Spinner } from '../../components/common';
 
 export function NativeOutputSection() {
-  const [root, setRoot] = useState<string>();
+  const [root, setRoot] = useState<NativeOutputRoot>();
   const [locationError, setLocationError] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const pending = useNativeOutput((s) => s.pending);
   const error = useNativeOutput((s) => s.error);
   useEffect(() => {
     void nativeOutputRoot().then(setRoot, (reason) => setLocationError(String(reason)));
   }, []);
+  const change = async (run: () => Promise<NativeOutputRoot>) => {
+    setBusy(true);
+    setLocationError(undefined);
+    try {
+      const r = await run();
+      setRoot(r);
+      if (!r.cancelled) void flushNativeOutput();
+    } catch (reason) {
+      setLocationError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section className="card p-5 text-sm">
       <h2 className="mb-2 flex items-center gap-2 font-semibold">
         <HardDrive size={18} className="text-accent2" /> Media output
       </h2>
-      <p className="text-xs text-muted">Alembic saves every image and video in its project’s folder.</p>
-      {root && <p className="mt-2 break-all select-all font-mono text-xs">{root}</p>}
+      <p className="text-xs text-muted">Alembic saves every image and video in a folder per project inside this folder.</p>
+      {root && (
+        <p className="mt-2 break-all select-all font-mono text-xs">
+          {root.root}
+          {!root.custom && <span className="ml-2 font-sans text-muted">(default)</span>}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" disabled={busy} onClick={() => void change(chooseNativeOutputRoot)}>
+          <FolderOpen size={14} /> Choose folder…
+        </button>
+        {root?.custom && (
+          <button className="btn" disabled={busy} onClick={() => void change(resetNativeOutputRoot)}>
+            <RotateCcw size={14} /> Use default
+          </button>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-muted">Only new saves go to a newly chosen folder; files already saved stay where they are.</p>
       {pending > 0 && <p className="mt-2 text-xs text-muted">Files waiting to save: {pending}</p>}
       {(locationError || error) && <p className="mt-2 text-xs text-red-400" role="alert">{locationError || error}</p>}
       {error && <button className="btn mt-2" onClick={() => void flushNativeOutput()}>Retry saving</button>}

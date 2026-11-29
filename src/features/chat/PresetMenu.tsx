@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { Project } from '../../db/schema';
 import { updateProject } from '../../db/repo';
 import { deletePreset, savePreset, updatePreset, usePresets, type Preset, type PresetKind } from '../../lib/styles';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 const TEXT: Record<PresetKind, { title: string; hint: string; namePh: string; promptPh: string; add: string }> = {
   style: {
@@ -88,7 +89,7 @@ export function PresetMenu({ project, kind, icon }: { project: Project; kind: Pr
                       className="shrink-0 rounded p-1 text-zinc-500 hover:text-red-400"
                       title="Delete preset (all projects)"
                       onClick={async () => {
-                        if (!confirm(`Delete the ${kind} preset "${p.name}"? It is removed from all projects.`)) return;
+                        if (!(await askConfirm(`Delete the ${kind} preset "${p.name}"? It is removed from all projects.`))) return;
                         if (active.includes(p.id)) await setActive(project, kind, p.id, false);
                         await deletePreset(kind, p.id);
                       }}

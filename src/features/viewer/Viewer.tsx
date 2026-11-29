@@ -12,6 +12,7 @@ import { MaskCanvas, type MaskHandle } from './MaskCanvas';
 import { CutoutStage } from './Cutout';
 import { CropStage } from './Crop';
 import { useSprite } from '../../agent/sprite';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function Viewer({ project, imageId }: { project: Project; imageId: string }) {
   const img = useLiveQuery(() => db.images.get(imageId), [imageId], null);
@@ -134,7 +135,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
           className="btn-ghost text-red-400"
           title="Delete"
           onClick={async () => {
-            if (!confirm(isVideo ? 'Delete this video from the gallery?' : 'Delete this image?')) return;
+            if (!(await askConfirm(isVideo ? 'Delete this video from the gallery?' : 'Delete this image?'))) return;
             const next = ids && ids.length > 1 ? ids[(idx + 1) % ids.length] : undefined;
             await deleteImage(img.id);
             setViewing(project.id, next !== img.id ? next : undefined);

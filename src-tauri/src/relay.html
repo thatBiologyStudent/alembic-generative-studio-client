@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alembic Sidecar Relay</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0f12; color: #e6e6ea; font: 14px/1.5 system-ui, sans-serif; }
+  main { width: min(520px, calc(100% - 32px)); border: 1px solid #2a2c33; border-radius: 12px; padding: 20px 22px; background: #16171c; }
+  h1 { margin: 0 0 4px; font-size: 17px; }
+  p { margin: 6px 0; color: #a3a5ae; }
+  ul { list-style: none; margin: 14px 0 6px; padding: 0; }
+  li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid #23252b; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #52525b; flex: none; }
+  .ok { background: #34d399; } .warn { background: #fbbf24; } .bad { background: #ef4444; }
+  small { color: #7c7f8a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alembic Sidecar Relay</h1>
+  <p>Keep this tab open while Alembic Studio Local uses Google Flow or Bing Image Creator. It passes messages between the app and the Flow Sidecar and Bing Image Sidecar extensions in this browser.</p>
+  <ul>
+    <li><span class="dot" id="d-app"></span><span id="t-app">Connecting to the app…</span></li>
+    <li><span class="dot" id="d-flow"></span><span id="t-flow">Flow Sidecar: not seen yet</span></li>
+    <li><span class="dot" id="d-bing"></span><span id="t-bing">Bing Image Sidecar: not seen yet</span></li>
+  </ul>
+  <small>Extensions are detected when the page loads and whenever the app checks them. Reload this tab after installing or updating an extension.</small>
+</main>
+<script>
+(() => {
+  const TAGS = ['__flowSidecar', '__bingSidecar'];
+  const NAMES = { __flowSidecar: ['flow', 'Flow Sidecar'], __bingSidecar: ['bing', 'Bing Image Sidecar'] };
+  const $ = (id) => document.getElementById(id);
+  const set = (key, cls, text) => { $('d-' + key).className = 'dot ' + cls; $('t-' + key).textContent = text; };
+  const tagOf = (d) => d && typeof d === 'object' ? TAGS.find((t) => typeof d[t] === 'string') : undefined;
+  let ws, active = false;
+
+  function seen(tag, d) {
+    const [key, name] = NAMES[tag];
+    const version = d.version || (d.result && d.result.version);
+    set(key, 'ok', name + (version ? ' ' + version : '') + ': connected');
+  }
+
+  // bridge → app: responses, progress events and "ready"
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || e.origin !== location.origin) return;
+    const tag = tagOf(e.data);
+    if (!tag || e.data[tag] === 'request') return;
+    seen(tag, e.data);
+    if (ws && ws.readyState === 1 && active) ws.send(JSON.stringify(e.data));
+  });
+
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/relay');
+    ws.onopen = () => set('app', 'warn', 'Connected to the app, waiting…');
+    ws.onmessage = (e) => {
+      let d;
+      try { d = JSON.parse(e.data); } catch (_) { return; }
+      if (d.__relay === 'active') { active = true; set('app', 'ok', 'Connected to Alembic Studio Local'); return; }
+      if (d.__relay === 'standby') { active = false; set('app', 'warn', 'Another relay tab is in use. You can close this one.'); return; }
+      const tag = tagOf(d);
+      // app → bridge: requests only
+      if (active && tag && d[tag] === 'request') window.postMessage(d, location.origin);
+    };
+    ws.onclose = () => {
+      active = false;
+      set('app', 'bad', 'Not connected to the app. Is Alembic Studio Local running? Retrying…');
+      setTimeout(connect, 2000);
+    };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 /** Talks to the Flow Sidecar browser extension through its page bridge (window.postMessage, protocol v1). */
 
+import { isNativeDesktop } from '../../lib/native';
+import { RelayError, relayNoExtensionMsg, relaySend } from '../../lib/sidecarRelay';
+
 export const FLOW_SIDECAR_PROTOCOL = 1;
 export const FLOW_ASPECTS = ['16:9', '4:3', '1:1', '3:4', '9:16'] as const;
 export const FLOW_DEFAULT_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
@@ -66,6 +69,7 @@ interface RequestOptions {
 }
 
 const notInstalledMsg = () =>
+  isNativeDesktop ? relayNoExtensionMsg('Flow Sidecar') :
   FLOW_SIDECAR_ORIGINS.includes(window.location.origin)
     ? 'Flow Sidecar is not installed or not active on this page. Install the Flow Sidecar extension and reload Alembic.'
     : `Flow Sidecar only connects to Alembic on ${FLOW_SIDECAR_ORIGINS.join(', ')}. This page runs on ${window.location.origin}; add it to the extension's manifest or open Alembic on one of those addresses.`;
@@ -106,7 +110,12 @@ export function flowSidecarRequest<T>(action: string, params: object = {}, opts:
     if (opts.signal?.aborted) return onAbort();
     opts.signal?.addEventListener('abort', onAbort);
     window.addEventListener('message', onMessage);
-    window.postMessage({ __flowSidecar: 'request', id, action, params }, window.location.origin);
+    const request = { __flowSidecar: 'request', id, action, params };
+    if (!isNativeDesktop) return window.postMessage(request, window.location.origin);
+    relaySend(request, 'Flow Sidecar').catch((e) => {
+      cleanup();
+      reject(e instanceof RelayError ? new FlowSidecarError(e.code, e.message) : e);
+    });
   });
 }
 
@@ -158,7 +167,7 @@ export function flowErrorMessage(e: FlowSidecarError): string {
       return 'Google Flow is open but no project is. Open a project in the Flow tab.';
     case 'EXTENSION_RELOADED':
     case 'DISCONNECTED':
-      return 'The Flow Sidecar extension was reloaded or updated. Refresh this page.';
+      return 'The Flow Sidecar extension was reloaded or updated. ' + (isNativeDesktop ? 'Reload the relay tab in your browser.' : 'Refresh this page.');
     case 'BUSY':
       return 'Flow Sidecar is still busy with another generation. Try again when it has finished.';
     default:

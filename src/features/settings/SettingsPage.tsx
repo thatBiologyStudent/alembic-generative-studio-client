@@ -12,6 +12,8 @@ import { ConnectionDialog } from './ConnectionDialog';
 import { BackupSection, NativeOutputSection, OutputSection } from './OutputAndBackup';
 import { BASE } from '../../lib/base';
 import { BackLink } from '../../components/BackLink';
+import { askConfirm } from '../../components/ConfirmDialog';
+import { AppUpdatesSection } from './AppUpdates';
 
 export function SettingsPage() {
   const conns = useLiveQuery(() => db.connections.toCollection().sortBy('createdAt'), []);
@@ -22,7 +24,7 @@ export function SettingsPage() {
   useEffect(() => {
     checkProxy().then(setProxyOk);
     navigator.storage?.estimate?.().then((e) => {
-      if (e.usage !== undefined) setUsage(`${(e.usage / 1024 / 1024).toFixed(1)} MB used${e.quota ? ` of ~${(e.quota / 1024 / 1024 / 1024).toFixed(0)} GB available` : ''}`);
+      if (e.usage !== undefined) setUsage(`${(e.usage / 1024 / 1024).toFixed(1)} MB used${e.quota ? ` of ~${(e.quota / 1024 / 1024 / 1024).toFixed(0)} GB ${isNative ? 'the app’s WebView allows (it grows with free disk space)' : 'the browser allows this site'}` : ''}`);
     });
   }, []);
 
@@ -82,7 +84,7 @@ export function SettingsPage() {
                   className="btn-ghost text-red-400"
                   title="Delete"
                   onClick={async () => {
-                    if (!confirm(`Delete provider "${c.name}"?`)) return;
+                    if (!(await askConfirm(`Delete provider "${c.name}"?`))) return;
                     forgetModelLists(c.id);
                     await deleteConnection(c.id);
                   }}
@@ -94,6 +96,7 @@ export function SettingsPage() {
           </div>
         </section>
 
+        {isNative && <AppUpdatesSection />}
         {isNative ? <NativeOutputSection /> : <OutputSection />}
         <BackupSection />
 
@@ -103,7 +106,7 @@ export function SettingsPage() {
           <button
             className="btn text-red-400"
             onClick={async () => {
-              if (!confirm('Delete ALL projects, images, chats and providers from this browser? This cannot be undone.')) return;
+              if (!(await askConfirm('Delete ALL projects, images, chats and providers from this ' + (isNative ? 'app' : 'browser') + '? This cannot be undone.', 'Delete all'))) return;
               await db.delete();
               location.href = BASE;
             }}
