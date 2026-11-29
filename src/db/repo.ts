@@ -3,7 +3,7 @@ import { db, DEFAULT_GEN, type Connection, type ImageRecord, type Message, type 
 import { uid } from '../lib/id';
 import { isNative } from '../lib/native';
 import { enqueueNativeOutput, flushNativeOutput, removeNativeOutput } from '../lib/nativeOutput';
-import { extFromType, imageSize, makeThumb, makeVideoPreview, typeFromMediaFile } from '../lib/image';
+import { extFromType, imageSize, makeThumb, makeVideoPreview, typeFromMediaFile, withMediaType } from '../lib/image';
 import { removeSaved } from '../lib/output';
 
 export async function createProject(name: string): Promise<Project> {
@@ -61,6 +61,8 @@ export async function saveImage(
   blob: Blob,
   meta: Omit<ImageRecord, 'id' | 'projectId' | 'blob' | 'thumb' | 'width' | 'height' | 'createdAt'>,
 ): Promise<ImageRecord> {
+  // some providers send results as application/octet-stream: store the real type
+  blob = await withMediaType(blob);
   const preview = blob.type.startsWith('video/')
     ? await makeVideoPreview(blob)
     : await Promise.all([imageSize(blob), makeThumb(blob)]).then(([size, thumb]) => ({ ...size, thumb }));

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import { db, type ImageRecord, type Project } from '../db/schema';
-import { extFromType } from './image';
+import { extFromType, withMediaType } from './image';
 import { isNative } from './native';
 
 const jobPrefix = 'native-output:job:';
@@ -78,7 +78,8 @@ export const chooseNativeOutputRoot = () => invoke<NativeOutputRoot>('choose_med
 export const resetNativeOutputRoot = () => invoke<NativeOutputRoot>('reset_media_output_root');
 
 async function writeMedia(job: OutputJob, image: ImageRecord) {
-  const { blob } = image;
+  // records saved before types were checked can still say application/octet-stream
+  const blob = await withMediaType(image.blob);
   const mime = blob.type.split(';')[0];
   const ext = extFromType(mime);
   const sub = job.sub ?? '';
@@ -147,7 +148,10 @@ export async function removeNativeOutput(projectId: string, images: ImageRecord[
   try {
     await invoke('remove_media', {
       folder,
-      files: images.map((i) => ({ name: `${i.id}.${extFromType(i.blob.type.split(';')[0])}`, mime: i.blob.type.split(';')[0] })),
+      files: await Promise.all(images.map(async (i) => {
+        const mime = (await withMediaType(i.blob)).type.split(';')[0];
+        return { name: `${i.id}.${extFromType(mime)}`, mime };
+      })),
       project: projectGone,
     });
     if (projectGone) await db.settings.delete(folderKey);

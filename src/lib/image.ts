@@ -107,6 +107,35 @@ export async function padToRatio(blob: Blob, ratio: number): Promise<{ blob: Blo
   return { blob: await canvasToBlob(c, 'image/jpeg', 0.92), crop: { x: x / W, y: y / H, w: iw / W, h: ih / H } };
 }
 
+/** The media type from the file's first bytes (PNG, JPEG, WebP, GIF, AVIF, MP4/MOV, WebM), or undefined. */
+export async function sniffMediaType(blob: Blob): Promise<string | undefined> {
+  const h = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const ascii = (from: number, to: number) => String.fromCharCode(...h.slice(from, to));
+  if (h[0] === 0x89 && ascii(1, 4) === 'PNG') return 'image/png';
+  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return 'image/jpeg';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  if (ascii(0, 4) === 'GIF8') return 'image/gif';
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12);
+    if (brand === 'avif' || brand === 'avis') return 'image/avif';
+    if (brand === 'qt  ') return 'video/quicktime';
+    return 'video/mp4';
+  }
+  if (h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3) return 'video/webm';
+  return undefined;
+}
+
+/**
+ * The blob with its real media type. Providers sometimes send results as application/octet-stream or without a
+ * type; the gallery, file names and the app's file output need image/… or video/….
+ */
+export async function withMediaType(blob: Blob): Promise<Blob> {
+  const type = blob.type.split(';')[0].trim().toLowerCase();
+  if (/^(image|video)\/[a-z0-9.+-]+$/.test(type) && type !== 'image/octet-stream') return blob;
+  const sniffed = await sniffMediaType(blob);
+  return sniffed ? new Blob([blob], { type: sniffed }) : blob;
+}
+
 export const makeThumb = (blob: Blob) => resizeBlob(blob, 384, 'image/webp', 0.8);
 
 /** Re-encode as PNG, optionally at an exact size. */
