@@ -85,8 +85,19 @@ pub fn stage_media_chunk<R: Runtime>(
         .map_err(error)?
         .parse()
         .map_err(error)?;
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected a binary media chunk.".into());
+    #[cfg(target_os = "android")]
+    let decoded: Vec<u8>;
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => bytes.as_slice(),
+        // The Android WebView serializes binary IPC as a JSON byte array.
+        #[cfg(target_os = "android")]
+        InvokeBody::Json(value) => {
+            use serde::Deserialize;
+            decoded = Vec::deserialize(value).map_err(error)?;
+            decoded.as_slice()
+        }
+        #[cfg(not(target_os = "android"))]
+        InvokeBody::Json(_) => return Err("Expected a binary media chunk.".into()),
     };
     let path = stage_path(&app, id)?;
     fs::create_dir_all(path.parent().ok_or("Missing staging folder.")?).map_err(error)?;
