@@ -1,0 +1,16 @@
+{
+  "identifier": "desktop",
+  "description": "Desktop-only: signed auto-updates and restarting after an update",
+  "platforms": [
+    "windows",
+    "macOS",
+    "linux"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "updater:default",
+    "process:allow-restart"
+  ]
+}

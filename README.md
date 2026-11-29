@@ -2,286 +2,102 @@
   <img src="public/logo.webp" alt="Alembic Generative Studio logo" width="120">
 </p>
 
-<h1 align="center">Alembic Generative Studio</h1>
+<h1 align="center">Alembic Generative Studio Client</h1>
 
-<p align="center">A bring-your-own-key, local-first studio for AI image generation.</p>
-
-For the Windows and Android builds, see [Alembic Studio Local](LOCAL-APP.md).
+<p align="center">Alembic Generative Studio as an app for Windows and Android. Alpha.</p>
 
 <p align="center">
-  <a href="https://thatbio.vercel.app/tools/alembic/"><img src="https://img.shields.io/badge/Try_here-%E2%86%92-b8742a?style=for-the-badge" alt="Try here"></a>
+  <a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases/latest/download/Alembic-Studio-Client-Windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-Download-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/thatBiologyStudent/alembic-generative-studio-client"><img src="https://img.shields.io/badge/Android-Add_to_Obtainium-6650a4?style=for-the-badge&logo=android&logoColor=white" alt="Add to Obtainium"></a>
 </p>
 
-Alembic is a web app where you chat with an LLM that writes prompts, generates images, **looks at the results** and iterates until they match what you asked for. Any image can be opened full size and reworked: inpaint, img2img, variations, remove the background, extract a reusable character prompt, describe, upscale.
+<p align="center"><a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases">All releases</a> · <a href="https://github.com/thatBiologyStudent/alembic-generative-studio">Web version and full feature guide</a></p>
 
-You bring your own API keys (OpenAI, Claude, Gemini, OpenRouter, NanoGPT, ArliAI, …) or point it at local servers (Ollama, AUTOMATIC1111 / Forge, SD.Next, ComfyUI). Everything is stored **in your browser** (IndexedDB): projects, chats, images and keys. There is no account and no database server.
+This is the installable version of [Alembic Generative Studio](https://github.com/thatBiologyStudent/alembic-generative-studio): you chat with an LLM that writes prompts, generates images, checks the results and iterates until they match. You bring your own API keys or local servers. The studio itself (chat, providers, AI check, editing, Animate, sprites, presets) is the same as on the web, so see the [main README](https://github.com/thatBiologyStudent/alembic-generative-studio#readme) for the providers and features.
 
-## Features
+What the app adds:
 
-- **Chat-driven generation.** The assistant turns your request into prompts, picks size and aspect ratio from your wording ("a 3:4 portrait in 2k"), and can change project defaults ("from now on use 16:9").
-- **Automatic quality check.** A vision model checks every generated image against your request and regenerates only the ones that don't match, up to a retry limit you set.
-- **Batches.** Send a list (one character or scene per line) and get one image per line, each checked on its own.
-- **Several providers at once.** Separate model slots for chat, generate, edit and upscale, each from any provider, with search and favourites.
-- **Image actions.** Mask-painting inpaint, img2img and variations, extract character, describe, upscale.
-- **Sprite mode.** Generate on a solid background colour of your choice and get transparent PNGs. The background is removed by hand (sliders, eyedropper, live preview), with settings tuned once for a whole batch, or automatically, optionally checked by a vision model. The same Remove background tab works on any image. It uses the same keying as the standalone [Bios Background Remover](https://github.com/thatBiologyStudent/bios-background-remover).
-- **The assistant asks before switching models.** If the current setup can't do something, it proposes a model and waits for your Allow / Decline.
-- **Saving, backup and sync.** Optional auto-save to a folder or downloads, project export/import, a full backup to one `.zip`, and direct device-to-device sync with a short code.
-- **Runs anywhere.** Locally with one double-click, or as a static site on Vercel, with an optional built-in CORS proxy. The hosted version installs as an app (PWA).
+- **Saves to a real folder.** Every image and animation goes into one folder per project, on Windows next to the app or in a folder you choose, on Android in `DCIM/alembic` or a folder you choose.
+- **Rejected images are kept apart.** Images that fail the AI check go into the project's `rejected` folder. **Approve anyway** moves them back.
+- **No web proxy.** Provider requests go straight from your device, so providers that block browsers work without a proxy, and local servers (Ollama, A1111, ComfyUI) need no CORS flags.
+- **Updates itself.** Windows installs signed updates from this repo. Android updates through [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Google Flow and Bing Image Creator on Windows** through their browser extensions and a relay tab (see below).
 
-## Screenshots
+## Install
 
-**Workspace:** chat on the left, gallery on the right. Here a four-line list became a batch of 3:4 portraits, each one passed the AI check (✓).
+### Windows
 
-![Workspace with chat and gallery](docs/screenshots/workspace.png)
+1. Download the installer with the **Windows** button above, or from [Releases](https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases).
+2. Run it. Windows SmartScreen may warn because the installer isn't code-signed: **More info → Run anyway**. It installs for your user only, no admin rights needed.
+3. Updates: the app checks for a new version on start. **Settings → App updates** shows it and installs it with one click.
 
-**Full view with actions:** paint a mask and describe the change (Edit / Inpaint), or turn a character into a reusable prompt (Extract character).
+Windows 10 and 11 need the Microsoft Edge WebView2 runtime, which is part of current Windows; the installer fetches it if it's missing.
 
-![Edit and inpaint panel](docs/screenshots/viewer-edit.png)
+### Android (10 or newer)
 
-![Extract character panel](docs/screenshots/viewer-extract.png)
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium) on your phone.
+2. On the phone, tap the **Add to Obtainium** button above (or add `https://github.com/thatBiologyStudent/alembic-generative-studio-client` in Obtainium by hand), then **Install**.
+3. Obtainium tells you about each new release and installs it. Inside the app, **Settings → App updates → Add to Obtainium** does the same.
 
-**Projects** are kept in the browser, with a cover image and image count.
+You can also download the `.apk` from [Releases](https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases) and install it directly (allow installing unknown apps when Android asks).
 
-![Project list](docs/screenshots/projects.png)
+## Your data
 
-**Providers:** presets for cloud APIs, aggregators and local servers. Add as many as you like.
+- Projects, chats, images, providers and keys stay on the device, in the app's own storage. Nothing is uploaded except the requests to the providers you add.
+- **Media output** (Settings): every image is also saved as a file, in `<folder>\<project name>\`. The default folder is `projects\` next to the app on Windows and `DCIM/alembic/` on Android. **Choose folder…** picks another one (on Android through the system folder picker), **Use default** switches back. New saves go to the current folder; files already saved stay where they are.
+- **Deleting** images (one at a time, or several with **Select** in the gallery) or a project also deletes their saved files. Other files you put in those folders stay.
+- **Backup & restore** and **Sync** work like on the web, so you can move projects between the app, other devices and the website. Synced projects are saved to the output folder too.
+- To move from the web version: on the website, **Settings → Backup everything**, then in the app **Settings → Backup & restore → Restore**. Or use **Sync** with a code.
 
-![Add provider dialog](docs/screenshots/add-provider.png)
+## Google Flow and Bing Image Creator (Windows)
 
-**Settings:** image output to disk, backup and restore.
+The Flow Sidecar and Bing Image Sidecar extensions run in Chrome or Edge, not inside the app. The Windows app therefore serves a small relay page at `http://127.0.0.1:5178/`:
 
-![Settings page](docs/screenshots/settings.png)
+1. Install the [Flow Sidecar](https://github.com/thatBiologyStudent/flow-sidecar-orchestrator) and/or [Bing Image Sidecar](https://github.com/thatBiologyStudent/bing-image-sidecar-orchestrator) extension in your browser and set it up as described in its README.
+2. In the app, add the Google Flow or Bing provider. The provider dialog has an **Open relay tab** button.
+3. Keep that relay tab open in the browser that has the extensions. It shows whether the app and each extension are connected.
 
-*The screenshots use the built-in offline demo provider, which draws placeholder images. Connect a real provider to get real images.*
+Only the running app (with a random key per start) can send requests through the relay, and only the newest relay tab is used. Port 5178 is also used by the web version's `start.bat`, so don't run both at once. Android has no relay because the extensions only run in desktop browsers.
 
-## Prerequisites
+## Not in the app (yet)
 
-- **[Node.js](https://nodejs.org/) 20 or newer**, with npm (included with Node.js). Only needed to run or build the app; visitors of a deployed site need nothing but a browser.
-- **A modern browser:** Chrome, Edge, Brave, Opera, Firefox or Safari. "Save to a folder" needs Chrome, Edge or Opera (Brave after enabling a flag, see below); every other feature works in all of them.
-- **At least one provider**, any of:
-  - an API key for a cloud provider (OpenAI, Anthropic, Google Gemini, OpenRouter, NanoGPT, ArliAI, …), or
-  - a local server: Ollama or LM Studio for chat, AUTOMATIC1111 / Forge, SD.Next or ComfyUI for images (started with its API enabled, e.g. `--api` for A1111).
-- **For the assistant to see images** (AI check, extract character, describe): a chat model with vision, e.g. GPT-4o / GPT-4.1, Claude, Gemini, or a vision model in Ollama.
-- **Optional:** a [Vercel](https://vercel.com/) account to host it.
+- OpenArt (its sign-in only works in a browser).
+- Google Flow and Bing Image Creator on Android.
 
-Without any provider you can still try everything with the **Demo (offline)** provider that is set up on first start.
+## Build from source
 
-## Run locally
+Install Node.js 20+ and Rust, then `npm ci`.
 
-**Windows:** double-click **`start.bat`**. On the first run it installs dependencies, then it starts the app on http://localhost:5178 and opens your browser.
+| Build | Needs | Command |
+| --- | --- | --- |
+| Windows installer | Visual Studio C++ build tools, Windows SDK, WebView2 | `npm run tauri -- build --ci` |
+| Android APK | JDK 17, Android SDK 36, Android NDK, Rust Android targets | `npm run tauri -- android build --ci --apk --target aarch64` |
 
-**Updates:** each time you start it, `start.bat` checks GitHub for a newer version and asks *Update now? [Y,N]* (it says yes on its own after 15 seconds). A cloned copy is updated with `git pull` (skipped if you changed files yourself); a downloaded zip copy gets the latest files from GitHub copied over it. Your projects, images and settings live in the browser, so updating never touches them. To skip the check, set the environment variable `NO_UPDATE_CHECK=1`. Copies from before this updater existed need one manual update first.
+Output: `src-tauri/target/release/bundle/nsis/` and `src-tauri/gen/android/app/build/outputs/apk/`. Without signing keys, add `--debug` for Android and leave out the updater signature on Windows.
 
-**Any OS:**
+### Releases
 
-```bash
-git clone https://github.com/thatBiologyStudent/alembic-generative-studio.git
-cd alembic-generative-studio
-npm install
-npm run dev
+Keep the signing files outside the repository and back them up: Android refuses updates signed with another key, and the Windows updater refuses unsigned updates.
+
+1. Raise `version` in `src-tauri/tauri.conf.json`.
+2. Windows: set `TAURI_SIGNING_PRIVATE_KEY` (the updater key, as its contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, then build. This also writes the installer's `.sig` file.
+3. Android: put `src-tauri/gen/android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`; ignored by git) in place, then build.
+4. Create a GitHub release (not a pre-release, so `latest` finds it) with the installer as `Alembic-Studio-Client-Windows-x64-setup.exe`, the APK, and a `latest.json` that names the version, the installer URL and the contents of its `.sig` file.
+
+### Taking updates from the web version
+
+This repo follows [alembic-generative-studio](https://github.com/thatBiologyStudent/alembic-generative-studio):
+
+```powershell
+git remote add upstream https://github.com/thatBiologyStudent/alembic-generative-studio.git
+git fetch upstream
+git merge upstream/main
+npm ci
+npm run typecheck
 ```
 
-Then open http://localhost:5178.
-
-## Deploy (Vercel or any static host)
-
-`npm run build` produces a static site in `dist/`. On Vercel, import the repo and choose the **Vite** preset. `vercel.json` already contains the SPA rewrite, and `api/proxy.ts` provides the optional CORS proxy as an Edge Function. On other static hosts everything works except the proxy.
-
-## Sync between devices
-
-Move projects, providers and settings from one browser to another with a short code, e.g. from the app on your PC (`start.bat`) to the website on your phone, or between two computers.
-
-1. On the device that has the data: **Sync** (project list) → **Send from this device**. Choose what to send: all or chosen projects (with chats and images), providers (API keys only if you tick it), settings. Click **Create code**.
-2. On the other device: **Sync** → **Receive on this device** and enter the code, or scan the QR code with a phone.
-3. Both devices show the same 4-digit **check number**. If they match, click **Send now** on the sending device.
-
-What happens on the receiving device: new projects are added; a project it already has is replaced only when the sent copy is newer; providers are added or updated (an existing key is kept when none is sent); settings are taken over (reload afterwards to apply them).
-
-How it works: the two browsers connect directly with WebRTC and the data goes straight from one to the other, encrypted. A small relay (`/api/sync`) only passes on the connection handshake (a few KB) for up to 10 minutes; it never sees projects, images, settings or keys. Both devices must be open at the same time, and both need internet access or the same Wi-Fi. Some company, school or mobile networks block direct connections; then try another network or a phone hotspot.
-
-**Setup for your own deployment:** the relay needs a small Redis database. In Vercel: your project → **Storage** (Marketplace) → **Upstash for Redis** → create (the free plan is plenty) → connect it to the project, then redeploy. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work). Without it, `/api/sync` answers "Sync is not set up on this server".
-
-**Local copies (`start.bat`)** relay their handshakes through the public deployment (`https://thatbio.vercel.app/tools/alembic/api/sync`), so a local copy and the website can sync with each other. Set the environment variable `ALEMBIC_SYNC_SERVER` to change that: another deployment's `…/api/sync` URL, or `local` to keep codes on this machine only (then only browsers on this PC can use them).
-
-## Install as an app (PWA)
-
-The hosted version can be installed like an app: it then opens in its own window, starts instantly and opens offline.
-
-- **Chrome, Edge, Brave (desktop and Android):** click **Install app** on the project list, or the install icon in the address bar.
-- **Safari on iPhone/iPad:** Share → **Add to Home Screen**. On macOS Safari: File → **Add to Dock**.
-
-Notes:
-- Generating still needs your providers to be reachable; local servers (A1111, SD.Next, ComfyUI, Ollama) work without internet.
-- Only the app's own files are cached. Requests to providers and to `/api/proxy` always go to the network.
-- When a new version is deployed, a **"A new version is available · Reload"** notice appears. Nothing reloads on its own, so a running generation is never cut off.
-- Chrome and Edge share your data between the installed app and the website (same address). On iPhone/iPad the home-screen app has its own storage, so move projects over with Backup & restore. Home-screen apps are also exempt from Safari's 7-day data cleanup.
-- Installing needs https (or localhost), so it works on Vercel and with `npm run build` + `npm run preview`. `start.bat` runs the dev server, where the service worker is switched off.
-
-## Providers
-
-Add as many providers as you like under **Providers** (the gear icon). Each one has a preset that fills in the base URL, protocol and image settings, and you can change any of them. One provider can serve chat, images, or both with a single key.
-
-| Group | Presets |
-|---|---|
-| Free | Cloudflare Workers AI (chat + images, see [below](#free-providers)), NVIDIA NIM (chat + images), CivitAI (images, free tier + Buzz), Bing Image Creator (via the [Bing Image Sidecar extension](https://github.com/thatBiologyStudent/bing-image-sidecar-orchestrator)) |
-| Cloud | OpenAI (chat + images), Anthropic, Google Gemini (chat + Gemini image / Imagen), xAI (chat + images), Mistral, DeepSeek, Groq, Together, DeepInfra (chat + images) |
-| Aggregators & subscriptions | OpenRouter (chat + images), NanoGPT (chat + images), OpenArt (images, sign in with your account, see [below](#openart)), LiteRouter (chat + images), Featherless, ArliAI, OpenCode Go, Command Code, Chutes, Requesty |
-| Local | Ollama, LM Studio, AUTOMATIC1111 / Forge, SD.Next, ComfyUI |
-| Other | Custom OpenAI-compatible, Google Flow (via the [Flow Sidecar extension](https://github.com/thatBiologyStudent/flow-sidecar-orchestrator), see [below](#google-flow-flow-sidecar-extension)), Demo (offline) |
-
-**Picking models.** Each project has four model slots, and every slot lists the models of all your providers, with search, favourites (star) and "Add model by name…":
-
-| Slot | Where | Used for | When empty |
-|---|---|---|---|
-| Chat | under the chat box | the assistant | — |
-| Generate | under the chat box | text-to-image | — |
-| Edit | viewer → Edit / img2img tab | img2img, inpaint, variations, the assistant's `edit_image` | uses the Generate model |
-| Upscale | viewer → Upscale tab | upscaling, the assistant's `upscale_image` | uses the Generate backend's built-in upscaler (A1111, SD.Next, ComfyUI, ArliAI) |
-
-The slots can use different providers. For example, chat on Claude, generate with FLUX on OpenRouter, edit with a NanoGPT edit model, and upscale with NanoGPT's Topaz. When a provider reports model capabilities, which NanoGPT and OpenRouter do, each slot shows only matching models. Tick **all** to see everything.
-
-**Size settings.** Pick an aspect ratio and a resolution tier, **1k / 2k / 3k / 4k** (≈ 1, 4, 9 and 16 megapixels), in the generation settings. The exact pixel size is calculated for you and shown next to the buttons.
-
-**Sizes from chat.** The assistant can set the size for one request. "Make a 3:4 portrait in 2k" passes `aspect_ratio: "3:4"` and `resolution: "2k"`. 1k ≈ 1 MP, 2k ≈ 4 MP, 3k ≈ 9 MP, 4k ≈ 16 MP, and the ratio is kept exact (3:4 at 1k = 864×1152). "From now on use 16:9" calls `update_settings`, which changes the project defaults. The size each backend receives:
-- **A1111, SD.Next, ComfyUI:** exact pixels.
-- **OpenAI:** its fixed sizes.
-- **Gemini and OpenRouter:** an aspect ratio plus a 1K/2K/4K tier.
-- **NanoGPT:** the closest size the chosen model declares (`WxH`, `W*H`, `1k`/`2k` tiers, or named presets).
-
-The tool result tells the assistant which size was actually produced.
-
-**Automatic check and retries** (generation settings → "AI checks every generated image"; on by default). After each generation, the chat model looks at every image and judges it against your request. Images that don't match are regenerated, only the failed ones, using the checker's improved prompt. This repeats until they pass or the **max retries** limit is reached. You can set the limit from 0 to 5, and 0 means check only. Each check is one vision call and each retry is a new generation, so keep the limit low on pay-as-you-go plans. Gallery tiles show ✓ for images that passed and "✗ failed check" for ones that didn't, with the reason on hover and in the Info tab. The check needs a chat model with vision. Without one, it is skipped and the images pass.
-
-**Batches.** In chat, give a list (one character or scene per line, or "make one image for each of …"). The assistant uses `generate_batch` and produces each item one after another, each checked on its own. Progress shows in the chat as items finish. In **Direct** mode, tick **Batch**: every line of your message becomes its own prompt. Bullet and number prefixes are stripped.
-
-**Several images from one prompt.** The "Images" setting, or `count` in chat, is sent in as few requests as each provider allows:
-- **A1111 / SD.Next:** up to 8 per request (`batch_size`).
-- **ArliAI:** up to 4 per request. If ArliAI refuses a batch, for example because it's over your megapixel allowance, it falls back to one image per request.
-- **NanoGPT:** up to each model's declared `max_images`.
-- **OpenAI:** up to 10 per request (dall-e-3: 1).
-- **OpenRouter:** `n`, topped up with extra requests if the model returns fewer.
-- **Imagen:** up to 4 per request.
-- **Gemini image models:** one per request.
-
-**Model-specific settings (NanoGPT).** Seed, negative prompt, steps, CFG and strength are only sent to models whose catalogue entry lists them. Most NanoGPT models list none, and models like Chroma reject unknown settings. If no Edit model is set and the Generate model can only work from text, editing is disabled with a hint instead of sending the image to a model that can't use it.
-
-**The assistant can propose a model, and you approve it.** When the current setup can't do something, e.g. editing while your Generate model is text-only, or no upscaler is set, or when you ask for a different or cheaper model, the assistant takes two steps. First it calls `list_models`: edit/generate/upscale-capable models from all your providers, favourites first, with NanoGPT prices. Then `request_model_change`. An **Allow / Decline** card appears in the chat and the assistant waits. Only **Allow** switches the model, so it never changes models on its own. After approval it continues with your request.
-
-**ArliAI** uses separate API keys for text and images. Its preset has two key fields and uses the SD.Next API. Any other provider can also take a separate image key (\"Image API key (only if different)\").
-
-**NanoGPT upscalers** (Topaz, Clarity, SeedVR2, VOSR2, P-Image, Upscaler) get the size control each model declares: `upscale_factor` for Topaz, a factor such as `"2"` for Pruna, or a `2k`/`4k`/`8k` target for SeedVR2/VOSR2.
-
-**How image models are found:**
-- OpenAI keeps only `gpt-image` / `dall-e` models from `/models`
-- OpenRouter uses `/images/models`, which lists every image model it has (FLUX, Seedream, GPT image, Gemini image, …)
-- NanoGPT uses its own `/image-models` catalogue
-- LiteRouter, DeepInfra and other mixed lists are filtered by their metadata (`output_modalities`, `modality`, `type`), with a fallback to known image-model names (flux, sdxl, imagen, …)
-- Gemini keeps the `*-image` and `imagen-*` models from the native models list
-- A1111, SD.Next and ComfyUI list their installed checkpoints
-
-| Image protocol | txt2img | img2img | inpaint | upscale | interrogate |
-|---|---|---|---|---|---|
-| OpenAI Images API (OpenAI, NanoGPT, LiteRouter, xAI, DeepInfra, …) | ✓ | ✓ | ✓ (mask) | – | – |
-| OpenRouter (`/images`, falls back to image output from chat) | ✓ | ✓ | ✓* | – | – |
-| Google Gemini / Imagen | ✓ | ✓ (Gemini image models) | ✓* | – | – |
-| AUTOMATIC1111 / Forge, SD.Next | ✓ | ✓ | ✓ | ✓ | ✓ |
-| ComfyUI | ✓ | ✓ | ✓ | ✓ | – |
-| Google Flow (Flow Sidecar extension) | ✓ | ✓ (reference image) | – | – | – |
-| Bing Image Creator (Bing Image Sidecar extension) | ✓ | ✓ (reference image) | – | – | – |
-| Cloudflare Workers AI | ✓ | ✓ (FLUX.2, Stable Diffusion models) | – | – | – |
-| NVIDIA NIM (build.nvidia.com) | ✓ | ✓ (FLUX.1 Kontext and other edit models) | – | – | – |
-| CivitAI (SD 1.5, SDXL/Pony/Illustrious, Flux.1 checkpoints) | ✓ | ✓ | – | – | – |
-
-\* These providers have no real mask input, so the mask is sent as a second image with an instruction to change only the white area. How closely the model follows it depends on the model.
-
-### Google Flow (Flow Sidecar extension)
-
-Alembic can generate and edit images in **Google Flow** through the [Flow Sidecar Orchestrator](https://github.com/thatBiologyStudent/flow-sidecar-orchestrator) browser extension. Generations run in your open Flow project and use your **Flow credits**.
-
-1. Install Flow Sidecar **1.2.3 or newer** (Chrome/Edge → Extensions → Developer mode → Load unpacked → the `flow-sidecar-extension` folder).
-2. Open [Google Flow](https://flow.google.com), sign in and open a project. Best: drag that tab into its **own window** and leave it visible, so the browser doesn't slow it down.
-3. In the Flow Sidecar side panel, tick **"Allow Alembic to control Flow"** (off by default).
-4. In Alembic → Providers → Add provider → **Google Flow (Flow Sidecar extension)** → Save. The status line in the dialog should show ✓ Connected.
-5. Pick one of its models (Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite) as the Generate and/or Edit model and chat as usual. A dot next to the model shows whether Flow is ready (green), needs a step (amber) or can't be reached (red); hover it for the fix.
-
-What it supports: text-to-image and edits (the source image is sent to Flow as a reference; no masks), aspect ratios 16:9, 4:3, 1:1, 3:4 and 9:16 (others map to the nearest), up to 4 images per request (more are split into several requests), output about 1K. A generation takes roughly 20–120 seconds and only one runs at a time; if Flow is busy, Alembic waits and retries.
-
-The extension only connects on `http://localhost:5178`, `http://127.0.0.1:5178` and `https://thatbio.vercel.app`. For another address, add it to `content_scripts[1].matches` in the extension's `manifest.json` and reload the extension. If the extension is updated or reloaded, refresh the Alembic page.
-
-### OpenArt
-
-**OpenArt** (images) connects through OpenArt's MCP server (`https://mcp.openart.ai/mcp`) and uses your OpenArt credits. There is no API key: save the provider, then click **Sign in with OpenArt** and log in in the window that opens. Alembic registers itself with OpenArt automatically (OAuth with PKCE) and refreshes the sign-in on its own.
-
-- It needs **Route through proxy** (on by default), so it works with `start.bat` locally and on a Vercel deployment, not from a static host. OpenArt does not accept requests straight from a browser.
-- The sign-in is kept only in that browser. It is never put in backups or sent by device sync, so sign in once on each device. **Sign out** revokes it.
-- OpenArt does not document its MCP tools, so Alembic picks the generate, edit, upscale, model-list and status tools by name and fills them from their input schemas. **Show available tools** in the provider dialog lists what your account exposes; **Copy as JSON** copies it for bug reports.
-- OpenArt runs other companies' models, and each vendor applies its own moderation. A `VENDOR_REJECTED` error means that vendor refused the prompt. Rephrase it without franchise or character names, or pick another model.
-
-### Free providers
-
-The **Free** group in "Add provider" lists services you can use without paying. Their model lists are read from the provider (and refreshed daily, or with the refresh button in the model picker), so new models show up on their own:
-
-- **Cloudflare Workers AI** (chat + images). The free plan gives 10,000 "neurons" per day, shared by chat and images. FLUX.1 schnell is cheap (well over 100 images a day); Leonardo and FLUX.2 dev use much more. You need your **Account ID** and an **API token** with the "Workers AI" permission ([create one](https://dash.cloudflare.com/profile/api-tokens)). FLUX.1 schnell and the Leonardo models only create from text; pick a FLUX.2 or Stable Diffusion model as the Edit model. For chat, use a model with tool calling and vision, e.g. Llama 4 Scout. The proxy is on by default because Cloudflare's API blocks direct browser requests.
-- **NVIDIA NIM** (chat + images, [build.nvidia.com](https://build.nvidia.com)). Free with an NVIDIA Developer account under NVIDIA's trial terms, at about 40 requests per minute across all models. Create a key at [build.nvidia.com → API Keys](https://build.nvidia.com/settings/api-keys). Chat models come from NVIDIA's `/v1/models` list, image models live from NVIDIA's API catalog, so new models appear without an Alembic update. FLUX.1 sizes are fixed, so the closest aspect ratio is used. For edits, set FLUX.1 Kontext (or another edit model) as the Edit model; the source is sent as a small JPEG because NVIDIA only accepts small inline images. The proxy is on by default.
-- **CivitAI** (images, freemium). Add your API key from civitai.com → Account settings. Models on CivitAI's free tier cost no Buzz (daily quota, queued after paid work), and the provider setting "Use CivitAI's free tier" uses it automatically. Any other model is paid with Buzz from your account. Any SD 1.5, SDXL-based (Pony, Illustrious, NoobAI) or Flux.1 **checkpoint** works: in the model picker choose "Add model by name" and paste the model's **AIR** from its CivitAI page (details box), e.g. `urn:air:sdxl:checkpoint:civitai:101055@128078`.
-- **Bing Image Creator** (images, free) through the [Bing Image Sidecar Orchestrator](https://github.com/thatBiologyStudent/bing-image-sidecar-orchestrator) extension. Install the extension, open [Bing Image Creator](https://www.bing.com/images/create/ai-image-generator) in a tab (sign in to Microsoft, otherwise Bing adds a watermark), tick **"Allow Alembic to control Bing"** in the extension's side panel, then add the provider. Aspect ratios 1:1, 3:2 and 2:3, about 1K output, edits with one reference image (no masks). Like Flow Sidecar, it only connects on `localhost:5178`, `127.0.0.1:5178` and `thatbio.vercel.app`.
-
-### Proxy (CORS workaround)
-
-Many providers don't accept requests made directly from a web page. For those, turn on **Route through proxy** in the provider's settings. Requests then go through this app's own small pass-through server, which forwards them and stores nothing:
-
-- **Running locally (`start.bat`):** the local Vite server handles `/api/proxy`. It can also reach local servers, so with the proxy on, Ollama, A1111 and ComfyUI work **without** any CORS flags.
-- **On Vercel:** `api/proxy.ts` is an Edge Function that does the same, but it refuses private/local addresses.
-
-Your API key passes through the proxy server you run, either your machine or your own Vercel deployment. New providers that aren't known to allow browser requests start with the proxy turned on.
-
-### CORS flags (only needed without the proxy)
-
-Browsers block cross-origin requests unless the server allows them. Replace the origin below with your own (`http://localhost:5178` locally, or your Vercel URL):
-
-- **Ollama:** set the environment variable `OLLAMA_ORIGINS=http://localhost:5178`, then restart Ollama
-- **A1111 / Forge:** `--api --cors-allow-origins=http://localhost:5178`
-- **SD.Next:** `--cors-origins=http://localhost:5178`
-- **ComfyUI:** `--enable-cors-header http://localhost:5178`
-
-When the app is hosted on https (Vercel), you can still reach `http://localhost` servers. Chrome may ask for permission to access the local network. LAN addresses like `http://192.168.x.x` are blocked as mixed content, so use localhost or put the server behind https.
-
-### ComfyUI workflows
-
-ComfyUI ships with built-in workflows (checkpoint → KSampler) for txt2img, img2img, inpaint and upscale. You can replace any of them in the connection's advanced settings with your own **API-format** workflow (export it with "Save (API format)"). Put placeholders in string values, for example `"seed": "{{seed}}"`. The available placeholders are `prompt negative seed width height steps cfg sampler scheduler model count denoise image mask scale`.
-
-## How it works
-
-- `src/providers/llm/*` contains thin `fetch` adapters with streaming, vision and tool calling
-- `src/providers/image/*` contains one adapter per image backend behind a shared `ImageBackend` interface, with capability flags that turn UI actions on or off
-- `src/agent/runAgent.ts` runs the tool loop. The LLM can call `generate_image`, `edit_image`, `upscale_image` and `view_image`, and the generated images are sent back to it so it can see them
-- `src/db/*` holds the Dexie (IndexedDB) schema, plus project export and import as `.zip`
-
-## Where data lives, backups and image output
-
-Everything (projects, chats, images, providers, keys) is stored in the browser's IndexedDB for this site's address only. The hosted version counts anonymous page views with Vercel Web Analytics (no cookies, nothing from your projects or keys); local copies don't. It survives closing the browser, but **not** these:
-- another browser, device or profile
-- private windows
-- clearing site data
-- a different URL (`localhost` and the deployed site are separate, and so are Vercel preview URLs)
-
-Safari also deletes site data after 7 days without a visit. When you create a project or save a provider, the app asks the browser to protect its storage from being cleared when disk space runs low. Settings shows whether that was granted.
-
-**Backup & restore** (Settings): **Backup everything** saves all projects (chats + images), providers and settings in one `.zip`. API keys are left out unless you tick "Include API keys". **Restore** merges a backup into the current browser: existing projects are skipped, and providers are added or updated. Single projects can still be exported from the project menu and imported on the project list, and that Import button also accepts full backups.
-
-**Image output** (Settings) saves every generated image to disk automatically:
-- **Save to a folder:** Chrome, Edge and Opera. Brave has it switched off by default: enable it at `brave://flags/#file-system-access-api`, then relaunch. Pick any folder, and images go into one subfolder per project. After a browser restart, the browser asks once to allow access again: a small "Allow" bar appears, and images generated meanwhile wait and are written after you click it.
-- **Auto-download:** every browser, including Firefox and Safari. Each image is downloaded to the browser's download location, so point that at your output folder. Browsers can't create subfolders for downloads, so files are prefixed with the project name instead.
-
-Options:
-- only save images that passed the AI check
-- write a `.json` with prompt/settings next to each image
-- include uploads
-
-File names look like `2026-11-17_151237_txt2img_a-blue-owl_jvihcqe2.png`.
+Then rebuild both apps and check a project from the previous release before publishing. Keep the Windows product name and the Android application ID unchanged, or existing installs won't update.
 
 ## License
 
 Copyright © 2026 thatBiologyStudent. Licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0). The full text is in [LICENSE](LICENSE).
-
-You may use, change and share this project, also commercially. If you distribute it or a modified version (for example as a download or a desktop app), or run a modified version as a website or online service, you must release your full source code under the same license and keep the copyright notices.
