@@ -5,6 +5,7 @@ import { db, type Project } from '../../db/schema';
 import { useUI } from '../../store/ui';
 import { Composer } from './Composer';
 import { MessageView } from './MessageView';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 const SUGGESTIONS = [
   'A cozy cabin in a snowy forest at dusk, warm light in the windows',
@@ -35,7 +36,7 @@ export function ChatPanel({ project }: { project: Project }) {
             className="btn-ghost text-xs text-muted"
             disabled={busy}
             onClick={async () => {
-              if (confirm('Clear the chat history? Images stay in the gallery.')) await db.messages.where('projectId').equals(project.id).delete();
+              if (await askConfirm('Clear the chat history? Images stay in the gallery.', 'Clear')) await db.messages.where('projectId').equals(project.id).delete();
             }}
             title="Clear chat"
           >

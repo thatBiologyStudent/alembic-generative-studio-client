@@ -2,6 +2,7 @@ import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import { db, DEFAULT_GEN, type Connection, type ImageRecord, type Message, type ModelRef, type Project } from './schema';
 import { uid } from '../lib/id';
 import { extFromType, imageSize, makeThumb } from '../lib/image';
+import { removeSaved } from '../lib/output';
 
 export async function createProject(name: string): Promise<Project> {
   const now = Date.now();
@@ -35,12 +36,21 @@ export async function updateProject(id: string, patch: Partial<Project>) {
   await db.projects.update(id, { ...patch, updatedAt: Date.now() });
 }
 
-export async function deleteProject(id: string) {
+/** keepFiles: the project is about to be restored again (sync / backup), so its saved files stay */
+export async function deleteProject(id: string, opts?: { keepFiles?: boolean }) {
+  const project = await db.projects.get(id);
+  const images = opts?.keepFiles ? [] : await db.images.where('projectId').equals(id).toArray();
   await db.transaction('rw', db.projects, db.messages, db.images, async () => {
     await db.messages.where('projectId').equals(id).delete();
     await db.images.where('projectId').equals(id).delete();
     await db.projects.delete(id);
   });
+  if (!opts?.keepFiles) void removeOutputFiles(project, images, true);
+}
+
+/** Deleted in Alembic → deleted from the output folder too. */
+async function removeOutputFiles(project: Project | undefined, images: ImageRecord[], projectGone = false) {
+  await removeSaved(images, project?.name, projectGone);
 }
 
 export async function saveImage(
@@ -70,10 +80,32 @@ export async function deleteImage(id: string) {
   await db.images.delete(id);
   if (img) {
     const p = await db.projects.get(img.projectId);
+    void removeOutputFiles(p, [img]);
     if (p?.coverImageId === id) {
       const last = await db.images.where('[projectId+createdAt]').between([p.id, 0], [p.id, Infinity]).last();
       await db.projects.update(p.id, { coverImageId: last?.id });
     }
+  }
+}
+
+/** Deletes several images at once (one transaction) and picks a new cover when the old one is gone. */
+export async function deleteImages(ids: string[]) {
+  if (!ids.length) return;
+  let deleted: ImageRecord[] = [];
+  await db.transaction('rw', db.images, db.projects, async () => {
+    const imgs = (await db.images.bulkGet(ids)).filter((i): i is ImageRecord => !!i);
+    await db.images.bulkDelete(ids);
+    deleted = imgs;
+    for (const pid of new Set(imgs.map((i) => i.projectId))) {
+      const p = await db.projects.get(pid);
+      if (p?.coverImageId && ids.includes(p.coverImageId)) {
+        const last = await db.images.where('[projectId+createdAt]').between([p.id, 0], [p.id, Infinity]).last();
+        await db.projects.update(p.id, { coverImageId: last?.id });
+      }
+    }
+  });
+  for (const pid of new Set(deleted.map((i) => i.projectId))) {
+    void removeOutputFiles(await db.projects.get(pid), deleted.filter((i) => i.projectId === pid));
   }
 }
 

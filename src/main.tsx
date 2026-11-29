@@ -17,6 +17,7 @@ import { cleanupPendingSignIns } from './lib/oauth';
 import { DramatisBridge } from './components/DramatisBridge';
 import { initDramatisBridge } from './lib/dramatis';
 import { ErrorBoundary } from './components/CrashScreen';
+import { ConfirmHost } from './components/ConfirmDialog';
 
 // the app started: the startup watchdog in index.html can stand down
 (window as any).__alembicBooted = true;
@@ -36,6 +37,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<ProjectList />} />
       </Routes>
       <Toasts />
+      <ConfirmHost />
       <OutputFolderBanner />
       <PwaUpdatePrompt />
       <SyncDialogHost />

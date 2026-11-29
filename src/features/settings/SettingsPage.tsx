@@ -11,6 +11,7 @@ import { ConnectionDialog } from './ConnectionDialog';
 import { BackupSection, OutputSection } from './OutputAndBackup';
 import { BASE } from '../../lib/base';
 import { BackLink } from '../../components/BackLink';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function SettingsPage() {
   const conns = useLiveQuery(() => db.connections.toCollection().sortBy('createdAt'), []);
@@ -79,7 +80,7 @@ export function SettingsPage() {
                   className="btn-ghost text-red-400"
                   title="Delete"
                   onClick={async () => {
-                    if (!confirm(`Delete provider "${c.name}"?`)) return;
+                    if (!(await askConfirm(`Delete provider "${c.name}"?`))) return;
                     forgetModelLists(c.id);
                     await deleteConnection(c.id);
                   }}
@@ -100,7 +101,7 @@ export function SettingsPage() {
           <button
             className="btn text-red-400"
             onClick={async () => {
-              if (!confirm('Delete ALL projects, images, chats and providers from this browser? This cannot be undone.')) return;
+              if (!(await askConfirm('Delete ALL projects, images, chats and providers from this browser? This cannot be undone.', 'Delete all'))) return;
               await db.delete();
               location.href = BASE;
             }}

@@ -1,14 +1,15 @@
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Download, Heart, ImagePlus, MessageSquarePlus, Send, Trash2, Upload, X } from 'lucide-react';
+import { Check, CheckSquare, Download, Heart, ImagePlus, MessageSquarePlus, Send, Trash2, Upload, X } from 'lucide-react';
 import { approveImage } from '../../agent/verify';
 import { pickForDramatis, useDramatis } from '../../lib/dramatis';
 import { db, type ImageRecord, type Project } from '../../db/schema';
-import { deleteImage, saveImage } from '../../db/repo';
+import { deleteImage, deleteImages, saveImage } from '../../db/repo';
 import { Spinner, useBlobUrl } from '../../components/common';
 import { downloadBlob, extFromType } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI, type Job } from '../../store/ui';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function Gallery({ project }: { project: Project }) {
   const [filter, setFilter] = useState<'all' | 'fav' | 'gen' | 'upload'>('all');
@@ -28,6 +29,23 @@ export function Gallery({ project }: { project: Project }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useUI((s) => s.toast);
   const [dropping, setDropping] = useState(false);
+  // bulk selection: tap images to mark them, then delete them together
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const toggle = useCallback((id: string) => setSelected((s) => {
+    if (!s) return s;
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  }), []);
+  const deleteSelected = async () => {
+    const ids = [...(selected ?? [])].filter((id) => images?.some((i) => i.id === id));
+    if (!ids.length) return;
+    if (!(await askConfirm(`Delete ${ids.length} image${ids.length === 1 ? '' : 's'} from the gallery? This cannot be undone.`))) return;
+    await deleteImages(ids);
+    setSelected(null);
+    toast(`Deleted ${ids.length} image${ids.length === 1 ? '' : 's'}`, 'success');
+  };
 
   const upload = async (files: Iterable<File>) => {
     for (const f of files) {
@@ -76,9 +94,29 @@ export function Gallery({ project }: { project: Project }) {
         <div className="flex-1" />
         <input type="range" min={120} max={360} value={size} onChange={(e) => setSize(+e.target.value)} className="hidden w-24 accent-violet-500 sm:block" title="Thumbnail size" />
         <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => (upload(e.target.files ?? []), (e.target.value = ''))} />
-        <button className="btn" onClick={() => fileRef.current?.click()}>
-          <Upload size={14} /> <span className="hidden sm:inline">Upload</span>
-        </button>
+        {selected ? (
+          <>
+            <span className="text-xs text-muted">{selected.size} selected</span>
+            <button className="btn" onClick={() => setSelected(selected.size === (images?.length ?? 0) ? new Set() : new Set(images?.map((i) => i.id)))}>
+              {selected.size === (images?.length ?? 0) && selected.size > 0 ? 'None' : 'All'}
+            </button>
+            <button className="btn text-red-400" disabled={!selected.size} onClick={() => void deleteSelected()}>
+              <Trash2 size={14} /> <span className="hidden sm:inline">Delete</span>
+            </button>
+            <button className="btn" onClick={() => setSelected(null)} title="Stop selecting">
+              <X size={14} />
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn" onClick={() => setSelected(new Set())} disabled={!images?.length} title="Select several images to delete them together">
+              <CheckSquare size={14} /> <span className="hidden sm:inline">Select</span>
+            </button>
+            <button className="btn" onClick={() => fileRef.current?.click()}>
+              <Upload size={14} /> <span className="hidden sm:inline">Upload</span>
+            </button>
+          </>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {images && images.length === 0 && jobs.length === 0 && (
@@ -92,7 +130,7 @@ export function Gallery({ project }: { project: Project }) {
           {jobs.map((j) => (
             <JobTile key={j.id} job={j} />
           ))}
-          {images?.map((img) => <Tile key={img.id} img={img} />)}
+          {images?.map((img) => <Tile key={img.id} img={img} selecting={!!selected} picked={!!selected?.has(img.id)} onPick={toggle} />)}
         </div>
       </div>
     </div>
@@ -121,20 +159,25 @@ function JobTile({ job }: { job: Job }) {
   );
 }
 
-const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
+const Tile = memo(function Tile({ img, selecting, picked, onPick }: { img: ImageRecord; selecting: boolean; picked: boolean; onPick: (id: string) => void }) {
   const url = useBlobUrl(img.thumb);
   const { setViewing, attach, toast } = useUI.getState();
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const dramatis = useDramatis((s) => s.session);
   return (
     <div
-      className="group checker relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-line hover:border-accent"
-      onClick={() => setViewing(img.projectId, img.id)}
+      className={`group checker relative aspect-square cursor-pointer overflow-hidden rounded-lg border ${picked ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-accent'}`}
+      onClick={() => (selecting ? onPick(img.id) : setViewing(img.projectId, img.id))}
       draggable
       onDragStart={(e) => e.dataTransfer.setData('application/x-studio-image', img.id)}
     >
       {url && <img src={url} alt={img.prompt ?? ''} className="h-full w-full object-cover" loading="lazy" draggable={false} />}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
+      {selecting && (
+        <span className={`absolute top-1.5 right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 ${picked ? 'border-accent bg-accent text-white' : 'border-white/80 bg-black/40'}`}>
+          {picked && <Check size={12} />}
+        </span>
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent touch-show opacity-0 transition group-hover:opacity-100" />
       {img.op !== 'txt2img' && (
         <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-zinc-300">{img.op}</span>
       )}
@@ -154,7 +197,7 @@ const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
           ✓ approved
         </span>
       )}
-      <div className="absolute right-1.5 bottom-1.5 left-1.5 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+      <div className={`absolute right-1.5 bottom-1.5 left-1.5 flex items-center gap-1 touch-show opacity-0 transition group-hover:opacity-100${selecting ? ' hidden' : ''}`}>
         <span className="min-w-0 flex-1 truncate text-[11px] text-zinc-200">{img.prompt}</span>
         {dramatis && (
           <IconBtn title="Use in Dramatis" onClick={(e) => (stop(e), void pickForDramatis(img.blob))}>
@@ -175,7 +218,7 @@ const Tile = memo(function Tile({ img }: { img: ImageRecord }) {
         <IconBtn title="Download" onClick={(e) => (stop(e), downloadBlob(img.blob, `${img.id}.${extFromType(img.blob.type)}`))}>
           <Download size={13} />
         </IconBtn>
-        <IconBtn title="Delete" onClick={(e) => (stop(e), confirm('Delete this image?') && deleteImage(img.id))}>
+        <IconBtn title="Delete" onClick={(e) => (stop(e), void askConfirm('Delete this image?').then((ok) => { if (ok) void deleteImage(img.id); }))}>
           <Trash2 size={13} />
         </IconBtn>
       </div>

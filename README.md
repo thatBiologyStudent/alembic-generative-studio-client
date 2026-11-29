@@ -8,23 +8,29 @@
 
 <p align="center">
   <a href="https://thatbio.vercel.app/tools/alembic/"><img src="https://img.shields.io/badge/Try_here-%E2%86%92-b8742a?style=for-the-badge" alt="Try here"></a>
+  <a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client"><img src="https://img.shields.io/badge/Windows_%26_Android_app-%E2%86%92-5b3fd1?style=for-the-badge" alt="Windows and Android app"></a>
 </p>
 
 Alembic is a web app where you chat with an LLM that writes prompts, generates images, **looks at the results** and iterates until they match what you asked for. Any image can be opened full size and reworked: inpaint, img2img, variations, remove the background, extract a reusable character prompt, describe, upscale.
 
-You bring your own API keys (OpenAI, Claude, Gemini, OpenRouter, NanoGPT, ArliAI, …) or point it at local servers (Ollama, AUTOMATIC1111 / Forge, SD.Next, ComfyUI). Everything is stored **in your browser** (IndexedDB): projects, chats, images and keys. There is no account and no database server.
+You bring your own API keys (OpenAI, Claude, Gemini, OpenRouter, NanoGPT, Sogni, ArliAI, …) or point it at local servers (Ollama, AUTOMATIC1111 / Forge, SD.Next, ComfyUI). Everything is stored **in your browser** (IndexedDB): projects, chats, images and keys. There is no account and no database server.
+
+Prefer an installed app? [Alembic Generative Studio Client](https://github.com/thatBiologyStudent/alembic-generative-studio-client) packages the same studio for **Windows and Android**, with projects saved straight to a folder on your device and no web proxy in between.
 
 ## Features
 
 - **Chat-driven generation.** The assistant turns your request into prompts, picks size and aspect ratio from your wording ("a 3:4 portrait in 2k"), and can change project defaults ("from now on use 16:9").
-- **Automatic quality check.** A vision model checks every generated image against your request and regenerates only the ones that don't match, up to a retry limit you set.
+- **Automatic quality check.** A vision model checks every generated image against your request and regenerates only the ones that don't match, within one retry budget per message. Broken renders (mush, noise) are retried with the same prompt. You can still **approve** a rejected image by hand.
 - **Batches.** Send a list (one character or scene per line) and get one image per line, each checked on its own.
-- **Several providers at once.** Separate model slots for chat, generate, edit and upscale, each from any provider, with search and favourites.
-- **Image actions.** Mask-painting inpaint, img2img and variations, extract character, describe, upscale.
+- **Characters and styles.** Reference mode redraws an attached character until a strict feature-by-feature comparison matches. Character and art-style presets are shared across projects and added to every new image. Pose references (experimental) come from 3D Openpose Editor scenes or OpenPose JSON.
+- **Several providers at once.** Separate model slots for chat, generate, img2img, edit and upscale, each from any provider, with search and favourites. Requests run in parallel up to a limit you set per provider.
+- **Image actions.** Mask-painting inpaint, img2img and variations, crop & resize, extract character or style, describe, upscale.
+- **Animate.** Turn an image into a short looping **animated WebP**, for example a profile picture. A video model renders a silent clip with the image as first and last frame, and the browser converts it. Works with Sogni (included in its Unlimited plan), OpenRouter and NanoGPT video models, and a helper writes the motion prompt.
 - **Sprite mode.** Generate on a solid background colour of your choice and get transparent PNGs. The background is removed by hand (sliders, eyedropper, live preview), with settings tuned once for a whole batch, or automatically, optionally checked by a vision model. The same Remove background tab works on any image. It uses the same keying as the standalone [Bios Background Remover](https://github.com/thatBiologyStudent/bios-background-remover).
 - **The assistant asks before switching models.** If the current setup can't do something, it proposes a model and waits for your Allow / Decline.
+- **Gallery.** Favourites, filters, and **Select** to delete many images at once. Deleting also removes the image's saved file from your output folder.
 - **Saving, backup and sync.** Optional auto-save to a folder or downloads, project export/import, a full backup to one `.zip`, and direct device-to-device sync with a short code.
-- **Runs anywhere.** Locally with one double-click, or as a static site on Vercel, with an optional built-in CORS proxy. The hosted version installs as an app (PWA).
+- **Runs anywhere.** Locally with one double-click, as a static site on Vercel with an optional built-in CORS proxy, as an installable web app (PWA), or as the [Windows and Android app](https://github.com/thatBiologyStudent/alembic-generative-studio-client). Works with mouse and touch.
 
 ## Screenshots
 
@@ -123,17 +129,18 @@ Add as many providers as you like under **Providers** (the gear icon). Each one 
 |---|---|
 | Free | Cloudflare Workers AI (chat + images, see [below](#free-providers)), NVIDIA NIM (chat + images), CivitAI (images, free tier + Buzz), Bing Image Creator (via the [Bing Image Sidecar extension](https://github.com/thatBiologyStudent/bing-image-sidecar-orchestrator)) |
 | Cloud | OpenAI (chat + images), Anthropic, Google Gemini (chat + Gemini image / Imagen), xAI (chat + images), Mistral, DeepSeek, Groq, Together, DeepInfra (chat + images) |
-| Aggregators & subscriptions | OpenRouter (chat + images), NanoGPT (chat + images), OpenArt (images, sign in with your account, see [below](#openart)), LiteRouter (chat + images), Featherless, ArliAI, OpenCode Go, Command Code, Chutes, Requesty |
+| Aggregators & subscriptions | OpenRouter (chat + images + video), NanoGPT (chat + images + video), Sogni AI (chat + images + video, see [below](#sogni-ai)), OpenArt (images, sign in with your account, see [below](#openart)), LiteRouter (chat + images), Featherless, ArliAI, OpenCode Go, Command Code, Chutes, Requesty |
 | Local | Ollama, LM Studio, AUTOMATIC1111 / Forge, SD.Next, ComfyUI |
 | Other | Custom OpenAI-compatible, Google Flow (via the [Flow Sidecar extension](https://github.com/thatBiologyStudent/flow-sidecar-orchestrator), see [below](#google-flow-flow-sidecar-extension)), Demo (offline) |
 
-**Picking models.** Each project has four model slots, and every slot lists the models of all your providers, with search, favourites (star) and "Add model by name…":
+**Picking models.** Each project has five model slots, and every slot lists the models of all your providers, with search, favourites (star) and "Add model by name…":
 
 | Slot | Where | Used for | When empty |
 |---|---|---|---|
 | Chat | under the chat box | the assistant | — |
 | Generate | under the chat box | text-to-image | — |
 | Edit | viewer → Edit / img2img tab | img2img, inpaint, variations, the assistant's `edit_image` | uses the Generate model |
+| Img2img | under the chat box (Txt2img / Img2img / Edit switch) | whole-image img2img and reference images | uses the Edit model, then the Generate model |
 | Upscale | viewer → Upscale tab | upscaling, the assistant's `upscale_image` | uses the Generate backend's built-in upscaler (A1111, SD.Next, ComfyUI, ArliAI) |
 
 The slots can use different providers. For example, chat on Claude, generate with FLUX on OpenRouter, edit with a NanoGPT edit model, and upscale with NanoGPT's Topaz. When a provider reports model capabilities, which NanoGPT and OpenRouter do, each slot shows only matching models. Tick **all** to see everything.
@@ -189,6 +196,7 @@ The tool result tells the assistant which size was actually produced.
 | Cloudflare Workers AI | ✓ | ✓ (FLUX.2, Stable Diffusion models) | – | – | – |
 | NVIDIA NIM (build.nvidia.com) | ✓ | ✓ (FLUX.1 Kontext and other edit models) | – | – | – |
 | CivitAI (SD 1.5, SDXL/Pony/Illustrious, Flux.1 checkpoints) | ✓ | ✓ | – | – | – |
+| Sogni AI (creative workflows) | ✓ | ✓ (reference image) | – | – | – |
 
 \* These providers have no real mask input, so the mask is sent as a second image with an instruction to change only the white area. How closely the model follows it depends on the model.
 
@@ -205,6 +213,22 @@ Alembic can generate and edit images in **Google Flow** through the [Flow Sideca
 What it supports: text-to-image and edits (the source image is sent to Flow as a reference; no masks), aspect ratios 16:9, 4:3, 1:1, 3:4 and 9:16 (others map to the nearest), up to 4 images per request (more are split into several requests), output about 1K. A generation takes roughly 20–120 seconds and only one runs at a time; if Flow is busy, Alembic waits and retries.
 
 The extension only connects on `http://localhost:5178`, `http://127.0.0.1:5178` and `https://thatbio.vercel.app`. For another address, add it to `content_scripts[1].matches` in the extension's `manifest.json` and reload the extension. If the extension is updated or reloaded, refresh the Alembic page.
+
+### Sogni AI
+
+**Sogni AI** (chat, images and video) uses your Sogni API key. Image and video jobs run as Sogni creative workflows through the proxy, and models covered by the **Unlimited** plan are marked in the model picker. Chat uses Sogni's OpenAI-compatible text models with Sogni's own media tools turned off, so Alembic stays in charge of generating.
+
+- The **Sensitive Content Filter** is a setting on the provider and is sent with every request. Sogni's website setting does not apply to the API.
+- Sizes keep the short edge at 512 px or more and are scaled to the requested size afterwards.
+- When Sogni pauses a job (daily trial limit, a one-time consent, credits), Alembic shows Sogni's own reason.
+- For **Animate**, LTX 2.5, LTX 2.3, WAN 2.2 and MiniMax H3 are available. MiniMax H3 only renders 16:9 or 9:16, so other image shapes are padded for the upload and cropped back out of the video.
+
+### Animate (animated WebP)
+
+Open an image, then **Animate**. Pick a provider with video models (Sogni, OpenRouter or NanoGPT), a model, the length, frame rate, size and quality, then click **Animate**. The video model gets the image as first frame, and as last frame too when it supports that, so the clip loops seamlessly. Other models play forward and then backward. The video is silent and requested at the lowest resolution on offer, then converted in the browser into a looping animated WebP that is saved as a new image.
+
+- The tab shows the image size, the video size the chosen model will produce, and the final WebP size. Models that would crop your image are marked, and the default is the cheapest model that keeps the image's shape.
+- **Write motion prompt** asks the chat model to look at the image and write a motion prompt (or expand your idea into one) that fits a loop of that length.
 
 ### OpenArt
 
@@ -266,6 +290,8 @@ Everything (projects, chats, images, providers, keys) is stored in the browser's
 Safari also deletes site data after 7 days without a visit. When you create a project or save a provider, the app asks the browser to protect its storage from being cleared when disk space runs low. Settings shows whether that was granted.
 
 **Backup & restore** (Settings): **Backup everything** saves all projects (chats + images), providers and settings in one `.zip`. API keys are left out unless you tick "Include API keys". **Restore** merges a backup into the current browser: existing projects are skipped, and providers are added or updated. Single projects can still be exported from the project menu and imported on the project list, and that Import button also accepts full backups.
+
+**Deleting** images (one at a time, or several with **Select** in the gallery) or a whole project also deletes their saved files, when they were saved to a folder and Alembic still has access to it. Downloads can't be taken back.
 
 **Image output** (Settings) saves every generated image to disk automatically:
 - **Save to a folder:** Chrome, Edge and Opera. Brave has it switched off by default: enable it at `brave://flags/#file-system-access-api`, then relaunch. Pick any folder, and images go into one subfolder per project. After a browser restart, the browser asks once to allow access again: a small "Allow" bar appears, and images generated meanwhile wait and are written after you click it.

@@ -12,6 +12,7 @@ import { uid } from '../../lib/id';
 import { BING_SPEC, FLOW_SPEC, SidecarStatus } from './FlowSidecarStatus';
 import { cloudflareBase } from '../../providers/image/cloudflare';
 import { OAuthAccount } from './OAuthAccount';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 function fromPreset(p: Preset, proxyOk: boolean): Connection {
   const pageIsLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -82,7 +83,7 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
         className="space-y-3"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!c.chatApi && !c.imageApi) return alert('Enable chat, images, or both.');
+          if (!c.chatApi && !c.imageApi) return void askConfirm('Enable chat, images, or both.', 'OK');
           await saveConnection(current());
           void protectStorage(); // keys are stored here: ask the browser not to evict this site's data
           forgetModelLists(c.id);
