@@ -1,7 +1,7 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import { db, DEFAULT_GEN, type Connection, type ImageRecord, type Message, type ModelRef, type Project } from './schema';
 import { uid } from '../lib/id';
-import { extFromType, imageSize, makeThumb } from '../lib/image';
+import { extFromType, imageSize, makeThumb, withMediaType } from '../lib/image';
 import { removeSaved } from '../lib/output';
 
 export async function createProject(name: string): Promise<Project> {
@@ -58,6 +58,8 @@ export async function saveImage(
   blob: Blob,
   meta: Omit<ImageRecord, 'id' | 'projectId' | 'blob' | 'thumb' | 'width' | 'height' | 'createdAt'>,
 ): Promise<ImageRecord> {
+  // some providers send results as application/octet-stream: store the real type
+  blob = await withMediaType(blob);
   const [size, thumb] = await Promise.all([imageSize(blob), makeThumb(blob)]);
   const rec: ImageRecord = {
     id: uid(),
