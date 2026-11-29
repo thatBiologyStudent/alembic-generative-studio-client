@@ -200,7 +200,7 @@ export class SogniImageBackend implements ImageBackend {
   }
 
   private async run(tool: 'generate_image' | 'edit_image', args: Record<string, unknown>, media: { kind: 'image'; url: string }[], ctx?: GenContext): Promise<GenImage[]> {
-    const { wf, id } = await this.workflow(tool, args, media, ctx, 10);
+    const { wf, id } = await this.workflow(tool, args, media, ctx, 10, (w) => artifactUrls(w, media).length > 0);
     return this.collect(wf, id, media, ctx);
   }
 
@@ -255,7 +255,7 @@ export class SogniImageBackend implements ImageBackend {
       // the others take a short-side target and keep the image's ratio
       ...(h3 ? { targetResolution: 768 } : { targetResolution: 480 }),
     };
-    const { wf, id } = await this.workflow('animate_photo', args, media, { signal, onProgress: opts.onProgress }, 30);
+    const { wf, id } = await this.workflow('animate_photo', args, media, { signal, onProgress: opts.onProgress }, 30, (w) => videoUrls(w, media).length > 0);
     let urls = videoUrls(wf, media);
     let ev: any;
     if (!urls.length) {
@@ -286,6 +286,8 @@ export class SogniImageBackend implements ImageBackend {
     media: { kind: 'image'; url: string }[],
     ctx: { signal?: AbortSignal; onProgress?: (p: number) => void } | undefined,
     minutes: number,
+    /** the result is already there (the workflow's own status can lag a minute or two behind its steps) */
+    ready?: (wf: Workflow) => boolean,
   ): Promise<{ wf: Workflow; id: string }> {
     const signal = ctx?.signal;
     const title = tool === 'edit_image' ? 'edit' : tool === 'animate_photo' ? 'animation' : 'image';
@@ -331,6 +333,11 @@ export class SogniImageBackend implements ImageBackend {
         await sleep(2000);
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
         wf = (await apiJson<{ data: { workflow: Workflow } }>(this.u(`/v1/creative-agent/workflows/${encodeURIComponent(id)}`), { headers: this.headers(), signal })).data.workflow;
+        // Sogni shows the result as soon as the step has it; the workflow may still say "running" for a while
+        if (!TERMINAL.has(wf.status ?? '') && stepsDone(wf) && ready?.(wf)) {
+          console.info(`Sogni: step finished while the workflow still says "${wf.status}"; taking the result now.`);
+          break;
+        }
       }
     } catch (e) {
       // stop the paid work too when the user cancels or it times out
@@ -411,6 +418,11 @@ function hint(why: string): string {
  * Every http(s) link found inside "artifacts" arrays (any depth, any field name: url, uri, downloadUrl, urls[]…),
  * minus the uploaded inputs and obvious non-images. anywhere=true also reads links outside artifacts (event logs).
  */
+/** Every step of the workflow reports success (and none is still running or failed). */
+function stepsDone(wf: Workflow): boolean {
+  return !!wf.steps?.length && wf.steps.every((st) => /complete|succe|done|finish/i.test(st.status ?? '') && !st.error);
+}
+
 function artifactUrls(root: unknown, inputs: { url: string }[], anywhere = false): string[] {
   const skip = new Set(inputs.map((m) => m.url));
   const found: string[] = [];
