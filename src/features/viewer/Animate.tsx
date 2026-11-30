@@ -97,8 +97,14 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
   const outRatio = model ? closestRatio(model, image.width, image.height) : undefined;
   const vid = model ? estimateVideoSize(model, image.width, image.height) : undefined;
   const base = vid ?? (outRatio ? undefined : { width: image.width, height: image.height });
-  const scale = base ? Math.min(1, p.edge / Math.max(base.width, base.height)) : 1;
-  const webp = base ? `${Math.round(base.width * scale)}×${Math.round(base.height * scale)}` : `${p.edge}px on the long side`;
+  // edge 0 = keep the video's size
+  const maxEdge = p.edge > 0 ? p.edge : Infinity;
+  const scale = base ? Math.min(1, maxEdge / Math.max(base.width, base.height)) : 1;
+  const webp = base
+    ? `${Math.round(base.width * scale)}×${Math.round(base.height * scale)}`
+    : p.edge > 0
+      ? `at most ${p.edge}px on the long side`
+      : 'the video’s size';
   const pingPong = p.loop && model?.loop === 'pingpong';
   const animated = image.params?.animated === true;
 
@@ -154,7 +160,7 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
       setStage('Converting to animated WebP…');
       const out = await videoToAnimatedWebp(video, {
         fps: p.fps,
-        maxEdge: p.edge,
+        maxEdge,
         quality: p.quality,
         pingPong,
         crop,
@@ -270,12 +276,18 @@ export function AnimateTab({ project, image }: { project: Project; image: ImageR
         </label>
         <label>
           <div className="mb-1 text-muted">Size (longest edge)</div>
-          <select className="input py-0.5" value={p.edge} onChange={(e) => set({ edge: +e.target.value })}>
-            {[128, 192, 256, 384, 512, 768].map((px) => (
+          <select
+            className="input py-0.5"
+            value={p.edge}
+            onChange={(e) => set({ edge: +e.target.value })}
+            title="The animated WebP is never larger than the video. Bigger sizes make much bigger files."
+          >
+            {[128, 192, 256, 384, 512, 768, 1024, 1280].map((px) => (
               <option key={px} value={px}>
                 {px}px
               </option>
             ))}
+            <option value={0}>Video size</option>
           </select>
         </label>
         <label>
