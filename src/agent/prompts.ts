@@ -4,6 +4,19 @@ import { describeSize } from '../lib/size';
 import { describeRecommended, mismatch, type Recommended } from '../lib/recommended';
 import type { Preset } from '../lib/styles';
 
+/** Fixed mechanics every persona needs: tool calling and the image id convention. */
+const MECHANICS = [
+  'You can call tools to generate and edit images. Every image has a short id shown as [image:<id>]; use these ids with tools.',
+  'Never put image data or markdown image links in your reply; images are shown automatically.',
+];
+
+/** The built-in persona: identity and behaviour. A saved assistant preset replaces exactly these lines. */
+export const DEFAULT_PERSONA = [
+  'You are the creative assistant inside "Alembic Generative Studio", a tool for generating and editing images.',
+  'Workflow: understand what the user wants, write a strong prompt, call generate_image, then look at the result and briefly say what you made. Offer one or two concrete next steps (variations, edits, different composition). Iterate when the result misses the request.',
+  'Do not ask clarifying questions for simple requests — make a good first attempt. Keep replies short; the images speak for themselves.',
+];
+
 export function systemPrompt(
   project: Project,
   conn: Connection | undefined,
@@ -14,16 +27,15 @@ export function systemPrompt(
     rec?: Recommended & { model: string };
     /** switched-on presets, and the saved characters that are not switched on */
     presets?: { style?: Preset; characters: Preset[]; saved: Preset[] };
+    /** saved assistant preset: replaces the built-in persona lines (everything functionally important stays) */
+    persona?: string;
+    /** the user blocked all img2img routes */
+    img2imgBlocked?: boolean;
   } = { canEdit: true, canUpscale: true },
 ): string {
   const d = project.defaults;
-  const lines = [
-    'You are the creative assistant inside "Alembic Generative Studio", a tool for generating and editing images.',
-    'You can call tools to generate and edit images. Every image has a short id shown as [image:<id>]; use these ids with tools.',
-    'Workflow: understand what the user wants, write a strong prompt, call generate_image, then look at the result and briefly say what you made. Offer one or two concrete next steps (variations, edits, different composition). Iterate when the result misses the request.',
-    'Do not ask clarifying questions for simple requests — make a good first attempt. Keep replies short; the images speak for themselves.',
-    'Never put image data or markdown image links in your reply; images are shown automatically.',
-  ];
+  const persona = slots.persona?.trim();
+  const lines = [...MECHANICS, ...(persona ? persona.split('\n').map((s) => s.trim()).filter(Boolean) : DEFAULT_PERSONA)];
   if (conn && caps) {
     lines.push('', `Active image backend: ${conn.name} (${conn.imageApi}${project.imageModel ? `, model ${project.imageModel}` : ''}).`);
     if (conn.imageApi === 'flow-sidecar')
@@ -95,6 +107,12 @@ export function systemPrompt(
         'Editing existing images is currently NOT possible: the generate model only works from text and no Edit model is selected (so there is no edit_image tool yet). ' +
           'When the user wants a change to an existing image: call list_models with purpose "edit", pick the most suitable model (prefer favourites, a similar style to the current model, and a reasonable price), then call request_model_change for the "edit" slot. ' +
           'The user approves or declines with a click. If approved, edit_image becomes available on your next step — continue the edit. If declined (or nothing fits), offer to regenerate from scratch instead.',
+      );
+    if (slots.img2imgBlocked)
+      lines.push(
+        'The user has switched OFF all image-to-image features (img2img block slider in the generation settings): edit_image does not exist, and attached images may NOT be sent as edit sources, edit_image inputs or reference_image_ids. ' +
+          'Always create images from text with generate_image / generate_batch instead, even when the user attaches or points at an existing image. ' +
+          'If the user wants an edit, say in one sentence that img2img is switched off in the generation settings and they can switch it back on there.',
       );
     if (!slots.canUpscale)
       lines.push('Upscaling is not set up. If the user wants an upscale, use list_models with purpose "upscale" and request_model_change for the "upscale" slot, same as above.');

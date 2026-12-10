@@ -163,6 +163,9 @@ type Op =
 export async function runImageOp(project: Project, op: Op, signal?: AbortSignal, opts?: { heldForCheck?: boolean }): Promise<ImageRecord[]> {
   // providers answer an empty prompt with cryptic validation errors: say what is wrong instead
   if (op.kind === 'txt2img' && !op.params.prompt?.trim()) throw new Error('The prompt was empty. Write a description of the image to generate.');
+  // the img2img block: no route may send an input image to the model (edits, character references, pose via reference image)
+  if (project.defaults.img2imgBlocked && (op.kind === 'img2img' || op.kind === 'reference'))
+    throw new Error('img2img is switched off in the generation settings: images are not sent to the model. Switch img2img back on there, or generate from text.');
   // a pose without ControlNet: let a model that takes reference images follow the skeleton, when there is one
   if (op.kind === 'txt2img' && op.pose && !op.references?.length) {
     const gen = await resolveSlot(project, 'generate');

@@ -8,6 +8,7 @@ import { DraftInput, DraftTextarea, Field } from '../../components/common';
 import { parseAspect, presetOf, ratioLabel, sizeFor, TIERS } from '../../lib/size';
 import { SpriteSection } from './SpriteSection';
 import { RecommendedHint } from './RecommendedHint';
+import { useAgentPresets } from '../../lib/agentPresets';
 
 const ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9'];
 
@@ -34,6 +35,7 @@ export function GenSettings({ project, onClose }: { project: Project; onClose: (
   const d = project.defaults;
   const [caps, setCaps] = useState<BackendCapabilities>();
   const [samplers, setSamplers] = useState<string[]>([]);
+  const agentPresets = useAgentPresets();
   const set = (p: Partial<GenDefaults>) => updateProject(project.id, { defaults: { ...d, ...p } });
   // current aspect / tier, derived from the stored pixel size (also covers sizes set by the assistant)
   const cur = presetOf(d.width, d.height, ASPECTS);
@@ -200,6 +202,25 @@ export function GenSettings({ project, onClose }: { project: Project; onClose: (
             </datalist>
           </Field>
         )}
+        <Field
+          label={`Img2img (edit existing images): ${d.img2imgBlocked ? 'blocked' : 'allowed'}`}
+          hint={
+            d.img2imgBlocked
+              ? 'Blocked: every img2img route is refused — the assistant cannot use edit_image, attached images are not sent to the model (no edits, no character or pose reference images). It regenerates from text instead.'
+              : 'The assistant and Direct mode may send images to the model (edits, character references, pose reference images). Slide right to block all of it.'
+          }
+        >
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={1}
+            value={d.img2imgBlocked ? 1 : 0}
+            onChange={(e) => set({ img2imgBlocked: e.target.value === '1' })}
+            className="w-full accent-violet-500"
+            aria-label="Block img2img"
+          />
+        </Field>
         {(!caps || caps.denoise) && (
           <Field label={`Default img2img strength: ${d.denoise.toFixed(2)}`}>
             <input type="range" min={0.05} max={1} step={0.05} value={d.denoise} onChange={(e) => set({ denoise: +e.target.value })} className="w-full accent-violet-500" />
@@ -234,6 +255,16 @@ export function GenSettings({ project, onClose }: { project: Project; onClose: (
           )}
         </div>
         <SpriteSection project={project} />
+        <Field label="Assistant preset" hint="Replaces the assistant's built-in persona (identity and behaviour). Tool instructions and image mechanics always stay.">
+          <select className="input" value={d.agentPresetId ?? ''} onChange={(e) => set({ agentPresetId: e.target.value || undefined })}>
+            <option value="">Default assistant</option>
+            {agentPresets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="Project brief (given to the assistant)">
           <DraftTextarea
             className="input h-16"

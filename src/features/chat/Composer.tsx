@@ -121,6 +121,18 @@ export function Composer({ project }: { project: Project }) {
       }}
     >
       <ActivePresetChips project={project} />
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <button
+          role="switch"
+          aria-checked={!!project.defaults.img2imgBlocked}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${project.defaults.img2imgBlocked ? 'bg-red-500/80' : 'bg-zinc-700'}`}
+          title="Block img2img: no edit_image, no attached images in Direct mode, no character/pose reference images — the assistant regenerates from text instead"
+          onClick={() => void updateProject(project.id, { defaults: { ...project.defaults, img2imgBlocked: !project.defaults.img2imgBlocked } })}
+        >
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${project.defaults.img2imgBlocked ? 'left-[18px]' : 'left-0.5'}`} />
+        </button>
+        <span className={`text-[11px] ${project.defaults.img2imgBlocked ? 'text-red-300' : 'text-muted'}`}>Block img2img</span>
+      </div>
       {poseId && <PoseChip project={project} poseId={poseId} />}
       {!!attachments.length && (
         <div className="mb-2 flex flex-wrap gap-1.5">

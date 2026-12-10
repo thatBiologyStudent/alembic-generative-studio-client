@@ -14,6 +14,7 @@ import { generateFromReference } from './reference';
 import { listModelsTool, requestModelChange } from './modelTools';
 import { systemPrompt } from './prompts';
 import { activePresets, listPresets } from '../lib/styles';
+import { activeAgentPreset } from '../lib/agentPresets';
 import { buildTools } from './tools';
 import { recommendedFor } from '../lib/recommended';
 
@@ -256,6 +257,13 @@ async function execTool(
       const src = await db.images.get(String(args.image_id));
       if (!src || src.projectId !== project.id) return { ...base, content: `No image with id ${args.image_id} in this project.`, isError: true };
       if (name === 'edit_image') {
+        if (project.defaults.img2imgBlocked)
+          return {
+            ...base,
+            content:
+              'Not run: img2img (editing existing images) is switched off in the generation settings. Do not try to edit images; regenerate from text instead. Tell the user they can switch img2img back on there.',
+            isError: true,
+          };
         const r = await editChecked(
           project,
           { source: src, prompt: String(args.prompt ?? src.prompt ?? ''), denoise: num(args.strength), count: clamp(num(args.count), 1, 8) },
@@ -333,12 +341,21 @@ export async function runAgent(projectId: string, text: string, imageIds: string
       const rec = caps?.steps ? await recommendedFor(project).catch(() => undefined) : undefined;
       const act = await activePresets(project);
       const presets = { ...act, saved: (await listPresets('character')).filter((c) => !act.characters.some((a) => a.id === c.id)) };
+      const agentPreset = await activeAgentPreset(project);
+      const img2imgBlocked = !!project.defaults.img2imgBlocked;
       try {
         res = await llm.chat({
           model,
-          system: systemPrompt(project, imgConn, caps, { canEdit: !!editTarget?.backend.capabilities.img2img, canUpscale, rec, presets }),
+          system: systemPrompt(project, imgConn, caps, {
+            canEdit: !!editTarget?.backend.capabilities.img2img,
+            canUpscale,
+            rec,
+            presets,
+            persona: agentPreset?.prompt,
+            img2imgBlocked,
+          }),
           messages: history,
-          tools: caps ? buildTools(caps, { edit: editTarget?.backend.capabilities, canUpscale }) : undefined,
+          tools: caps ? buildTools(caps, { edit: editTarget?.backend.capabilities, canUpscale, img2imgBlocked }) : undefined,
           signal: ctrl.signal,
           onText: (d) => {
             streamed += d;
@@ -431,6 +448,9 @@ export async function runDirect(projectId: string, text: string, imageIds: strin
     });
     const refs = references ? imageIds.slice(0, 4) : [];
     const src = !refs.length && imageIds.length ? await db.images.get(imageIds[0]) : undefined;
+    // the img2img block covers every route that sends an input image: direct edits and character references alike
+    if (project.defaults.img2imgBlocked && (refs.length || src))
+      throw new Error('img2img is switched off in the generation settings: attached images are not sent to the model. Switch img2img back on there, or generate without attachments.');
     // batch lines run in parallel up to the image provider's "max concurrent requests" (one at a time by default)
     const parallel = concurrencyOf((await resolveSlot(project, 'generate'))?.conn);
     await pool(prompts, parallel, async (p, i) => {
