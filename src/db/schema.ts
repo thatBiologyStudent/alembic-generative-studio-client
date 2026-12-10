@@ -34,6 +34,10 @@ export interface GenDefaults {
   poseFit?: boolean;
   /** steps / CFG for the img2img and Edit models (their models often want other values than the txt2img model); unset = steps/cfg above */
   sampling?: Partial<Record<'img2img' | 'edit', { steps: number; cfg: number }>>;
+  /** assistant system-prompt preset (id) active in this project; unset = the built-in persona */
+  agentPresetId?: string;
+  /** block every img2img route (edit_image, Direct-mode img2img, character/pose reference images) */
+  img2imgBlocked?: boolean;
 }
 
 export type SpriteMode = 'manual' | 'same' | 'auto';
