@@ -25,8 +25,8 @@ export function systemPrompt(
     canEdit: boolean;
     canUpscale: boolean;
     rec?: Recommended & { model: string };
-    /** switched-on presets, and the saved characters that are not switched on */
-    presets?: { style?: Preset; characters: Preset[]; saved: Preset[] };
+    /** switched-on presets (nothing else from the preset library is sent) */
+    presets?: { style?: Preset; characters: Preset[] };
     /** saved assistant preset: replaces the built-in persona lines (everything functionally important stays) */
     persona?: string;
     /** the user blocked all img2img routes */
@@ -163,10 +163,6 @@ export function systemPrompt(
         'If the user asks for a different art style, keep the preset and say in one sentence that the active style preset decides the style; they can switch it off with the palette button in the chat box. ' +
         'In character reference mode the reference image keeps its own style and the preset is not added.',
     );
-  }
-  if (pr?.saved.length) {
-    lines.push('', 'Saved character presets that are not switched on (reuse their text verbatim for consistency when the user mentions them by name):');
-    for (const c of pr.saved.slice(0, 20)) lines.push(`- ${c.name}: ${c.prompt}`);
   }
   if (project.notes?.trim()) lines.push('', 'Project brief from the user:', project.notes.trim());
   return lines.join('\n');

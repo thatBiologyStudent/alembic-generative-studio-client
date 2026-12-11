@@ -13,7 +13,7 @@ import { editChecked, generateChecked } from './verify';
 import { generateFromReference } from './reference';
 import { listModelsTool, requestModelChange } from './modelTools';
 import { systemPrompt } from './prompts';
-import { activePresets, listPresets } from '../lib/styles';
+import { activePresets } from '../lib/styles';
 import { activeAgentPreset } from '../lib/agentPresets';
 import { buildTools } from './tools';
 import { recommendedFor } from '../lib/recommended';
@@ -340,7 +340,7 @@ export async function runAgent(projectId: string, text: string, imageIds: string
       const canUpscale = caps ? !!(await resolveSlot(project, 'upscale')) : false;
       const rec = caps?.steps ? await recommendedFor(project).catch(() => undefined) : undefined;
       const act = await activePresets(project);
-      const presets = { ...act, saved: (await listPresets('character')).filter((c) => !act.characters.some((a) => a.id === c.id)) };
+      const presets = act; // only switched-on presets reach the model
       const agentPreset = await activeAgentPreset(project);
       const img2imgBlocked = !!project.defaults.img2imgBlocked;
       try {
