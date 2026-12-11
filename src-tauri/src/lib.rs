@@ -1,5 +1,7 @@
 mod media;
 #[cfg(desktop)]
+mod acp;
+#[cfg(desktop)]
 mod relay;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -33,8 +35,6 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             media::media_output_root,
-        media::choose_media_output_root,
-        media::reset_media_output_root,
             media::choose_media_output_root,
             media::reset_media_output_root,
             media::stage_media_chunk,
@@ -43,6 +43,10 @@ pub fn run() {
             media::remove_media,
             relay::sidecar_relay,
             relay::open_relay_page,
+            acp::acp_spawn,
+            acp::acp_send,
+            acp::acp_kill,
+            acp::acp_kill_all,
             media::open_external
         ]);
     #[cfg(mobile)]
@@ -58,8 +62,17 @@ pub fn run() {
     ]);
 
     builder
-        .run(tauri::generate_context!())
-        .expect("failed to run Alembic Studio Local");
+        .build(tauri::generate_context!())
+        .expect("failed to run Alembic Studio Local")
+        .run(|_app, event| {
+            // agents started for chat (ACP) must not outlive the app
+            #[cfg(desktop)]
+            if let tauri::RunEvent::Exit = event {
+                acp::acp_kill_all();
+            }
+            #[cfg(mobile)]
+            let _ = event;
+        });
 }
 
 /// Paints the Windows 11 title bar in the app's background colour (#0c0c0f) with light text, so it blends in.

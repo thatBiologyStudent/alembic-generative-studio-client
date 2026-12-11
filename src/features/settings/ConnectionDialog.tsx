@@ -14,6 +14,8 @@ import { BING_SPEC, FLOW_SPEC, SidecarStatus } from './FlowSidecarStatus';
 import { cloudflareBase } from '../../providers/image/cloudflare';
 import { OAuthAccount } from './OAuthAccount';
 import { askConfirm } from '../../components/ConfirmDialog';
+import { ACP_UNAVAILABLE, acpAvailable } from '../../providers/llm/acp/transport';
+import { stopAgents } from '../../providers/llm/acp/client';
 
 function fromPreset(p: Preset, proxyOk: boolean): Connection {
   const pageIsLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -38,15 +40,17 @@ const lines = (s: string) => [...new Set(s.split('\n').map((x) => x.trim()).filt
 export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose: () => void }) {
   const [c, setC] = useState<Connection | undefined>(conn);
   const [proxyOk, setProxyOk] = useState(false);
+  const [acpOk, setAcpOk] = useState<boolean>();
   const [chatText, setChatText] = useState((conn?.chatModels ?? []).join('\n'));
   const [imageText, setImageText] = useState((conn?.imageModels ?? []).join('\n'));
   const [test, setTest] = useState<Partial<Record<ModelKind, { state: 'busy' | 'ok' | 'err'; msg: string }>>>({});
 
   useEffect(() => {
     checkProxy().then(setProxyOk);
+    acpAvailable().then(setAcpOk);
   }, []);
 
-  if (!c) return <PresetPicker onPick={(p) => setC(fromPreset(p, proxyOk))} onClose={onClose} />;
+  if (!c) return <PresetPicker acpOk={acpOk} onPick={(p) => setC(fromPreset(p, proxyOk))} onClose={onClose} />;
 
   const preset = presetById(c.preset);
   const set = (p: Partial<Connection>) => setC((x) => ({ ...x!, ...p }));
@@ -58,7 +62,9 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
   // OAuth (MCP) providers: sign in instead of an API key
   const isOAuth = c.imageApi === 'openart' && !c.chatApi;
   // providers without a URL or key (Demo, the browser-extension providers)
-  const noNet = c.preset === 'demo' || isFlow || isBing || c.preset === 'flow-sidecar' || c.preset === 'bing-sidecar';
+  // ACP agents: a local program instead of a URL and key
+  const isAcp = c.chatApi === 'acp';
+  const noNet = c.preset === 'demo' || isFlow || isBing || c.preset === 'flow-sidecar' || c.preset === 'bing-sidecar' || isAcp;
   const sidecar = isFlow ? FLOW_SPEC : isBing ? BING_SPEC : undefined;
   const current = (): Connection => ({ ...c, chatModels: lines(chatText), imageModels: lines(imageText) });
 
@@ -86,6 +92,7 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
           e.preventDefault();
           if (!c.chatApi && !c.imageApi) return void askConfirm('Enable chat, images, or both.', 'OK');
           await saveConnection(current());
+          if (isAcp) stopAgents(); // restart with the new command or environment on next use
           void protectStorage(); // keys are stored here: ask the browser not to evict this site's data
           forgetModelLists(c.id);
           onClose();
@@ -133,6 +140,31 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
           )}
         </div>
         {isOAuth && <OAuthAccount conn={c} current={current} proxyOk={proxyOk} />}
+        {isAcp && (
+          <div className="space-y-3">
+            {acpOk === false && <p className="rounded-lg bg-amber-950/50 px-3 py-2 text-xs text-amber-300">{ACP_UNAVAILABLE}</p>}
+            <Field label="Command" hint="The command that starts the agent in ACP mode. It runs in an empty temporary folder on this computer.">
+              <input
+                className="input font-mono"
+                value={c.extra?.command ?? ''}
+                placeholder="e.g. gemini --acp"
+                required
+                onChange={(e) => setExtra({ command: e.target.value })}
+              />
+            </Field>
+            <Field
+              label="Environment variables (optional, one KEY=value per line)"
+              hint="For agents that take an API key instead of a login, e.g. GEMINI_API_KEY=…, MISTRAL_API_KEY=…, ANTHROPIC_API_KEY=…. Stored only in this browser."
+            >
+              <textarea
+                className="input h-16 font-mono text-xs"
+                autoComplete="off"
+                value={c.extra?.env ?? ''}
+                onChange={(e) => setExtra({ env: e.target.value || undefined })}
+              />
+            </Field>
+          </div>
+        )}
         {!noNet && !isOAuth && (
           <Field
             label={preset.separateImageKey && c.chatApi ? 'Chat / text API key' : preset.keyRequired ? 'API key' : 'API key (optional)'}
@@ -392,10 +424,10 @@ export function ConnectionDialog({ conn, onClose }: { conn?: Connection; onClose
   );
 }
 
-function PresetPicker({ onPick, onClose }: { onPick: (p: Preset) => void; onClose: () => void }) {
-  const presets = isNative
-    ? PRESETS.filter((p) => p.imageApi !== 'openart' && (isNativeDesktop || (p.imageApi !== 'flow-sidecar' && p.imageApi !== 'bing-sidecar')))
-    : PRESETS;
+function PresetPicker({ onPick, onClose, acpOk }: { onPick: (p: Preset) => void; onClose: () => void; acpOk?: boolean }) {
+  const presets = (
+    isNative ? PRESETS.filter((p) => p.imageApi !== 'openart' && (isNativeDesktop || (p.imageApi !== 'flow-sidecar' && p.imageApi !== 'bing-sidecar'))) : PRESETS
+  ).filter((p) => acpOk || p.chatApi !== 'acp'); // ACP agents need a local program runner (start.bat or the Windows app)
   const groups = [...new Set(presets.map((p) => p.group))];
   return (
     <Modal title="Add provider" onClose={onClose} wide>

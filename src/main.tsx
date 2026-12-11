@@ -18,6 +18,7 @@ import { DramatisBridge } from './components/DramatisBridge';
 import { initDramatisBridge } from './lib/dramatis';
 import { ErrorBoundary } from './components/CrashScreen';
 import { isNative } from './lib/native';
+import { registerNativeAcp } from './lib/acpNative';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { checkForUpdateOnStart } from './features/settings/AppUpdates';
 import { flushNativeOutput } from './lib/nativeOutput';
@@ -29,6 +30,7 @@ cleanupPendingSignIns();
 if (isNative) {
   void flushNativeOutput();
   checkForUpdateOnStart();
+  registerNativeAcp();
   window.addEventListener('focus', () => void flushNativeOutput());
 } else {
   initDramatisBridge();

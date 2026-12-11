@@ -21,6 +21,7 @@ What the app adds:
 - **Rejected images are kept apart.** Images that fail the AI check go into the project's `rejected` folder. **Approve anyway** moves them back.
 - **No web proxy.** Provider requests go straight from your device, so providers that block browsers work without a proxy, and local servers (Ollama, A1111, ComfyUI) need no CORS flags.
 - **Updates itself.** Windows installs signed updates from this repo. Android updates through [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Coding agents as chat models on Windows.** Mistral Vibe, Gemini CLI, Codex, Copilot CLI and other [ACP](https://agentclientprotocol.com) agents run with your own sign-in (Add provider → Agents (ACP); see the [main README](https://github.com/thatBiologyStudent/alembic-generative-studio#acp-agents-local-only)).
 - **Google Flow and Bing Image Creator on Windows** through their browser extensions and a relay tab (see below).
 
 ## Install

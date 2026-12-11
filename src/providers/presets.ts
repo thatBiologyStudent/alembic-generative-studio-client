@@ -3,7 +3,7 @@ import type { ChatApi, ImageApi } from '../db/schema';
 export interface Preset {
   id: string;
   name: string;
-  group: 'Free' | 'Cloud' | 'Aggregators & subscriptions' | 'Local' | 'Other';
+  group: 'Free' | 'Cloud' | 'Aggregators & subscriptions' | 'Agents (ACP, local app only)' | 'Local' | 'Other';
   baseUrl: string;
   chatApi?: ChatApi;
   imageApi?: ImageApi;
@@ -230,6 +230,37 @@ export const PRESETS: Preset[] = [
   { id: 'chutes', name: 'Chutes', group: 'Aggregators & subscriptions', baseUrl: 'https://llm.chutes.ai/v1', chatApi: 'openai', keyRequired: true, keyUrl: 'https://chutes.ai/app/api' },
   { id: 'requesty', name: 'Requesty', group: 'Aggregators & subscriptions', baseUrl: 'https://router.requesty.ai/v1', chatApi: 'openai', keyRequired: true, keyUrl: 'https://app.requesty.ai/api-keys' },
 
+  // ---- ACP agents: coding-agent CLIs signed in with your own account, used as chat models (start.bat / Windows app) ----
+  ...acpPreset('acp-vibe', 'Mistral Vibe', 'vibe-acp', 'Install Mistral Vibe and run `vibe` once in a terminal to sign in or set your Mistral API key.', {
+    label: 'Mistral Vibe',
+    url: 'https://github.com/mistralai/mistral-vibe',
+  }),
+  ...acpPreset('acp-gemini', 'Gemini CLI', 'gemini --acp', 'Install Gemini CLI (npm i -g @google/gemini-cli). Warning: Google forbids other apps from using a Gemini CLI Google sign-in and has suspended accounts for it, so put a Gemini API key below (GEMINI_API_KEY=…) instead of signing in with Google. Older versions use `gemini --experimental-acp`.', {
+    label: 'Gemini CLI',
+    url: 'https://github.com/google-gemini/gemini-cli',
+  }),
+  ...acpPreset('acp-codex', 'Codex (ChatGPT)', 'npx -y @agentclientprotocol/codex-acp', 'Runs OpenAI Codex through its ACP adapter. Sign in once with `codex login` (ChatGPT account), or set OPENAI_API_KEY below.', {
+    label: 'Codex ACP adapter',
+    url: 'https://github.com/agentclientprotocol/codex-acp',
+  }),
+  ...acpPreset('acp-copilot', 'GitHub Copilot CLI', 'copilot --acp --stdio', 'Install GitHub Copilot CLI and run `copilot` once to sign in with GitHub. Uses your Copilot plan’s models.', {
+    label: 'Copilot CLI ACP server',
+    url: 'https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server',
+  }),
+  ...acpPreset('acp-qwen', 'Qwen Code', 'qwen --acp', 'Install Qwen Code (npm i -g @qwen-code/qwen-code) and run `qwen` once to sign in.', {
+    label: 'Qwen Code',
+    url: 'https://github.com/QwenLM/qwen-code',
+  }),
+  ...acpPreset('acp-opencode', 'OpenCode', 'opencode acp', 'Install OpenCode and sign in to a provider with `opencode auth login`.', { label: 'OpenCode ACP', url: 'https://opencode.ai/docs/acp/' }),
+  ...acpPreset('acp-kimi', 'Kimi Code', 'npx -y @moonshot-ai/kimi-code acp', 'Kimi (Moonshot AI). Run it once in a terminal (`npx @moonshot-ai/kimi-code`) and sign in with /login.', {
+    label: 'Kimi Code ACP',
+    url: 'https://moonshotai.github.io/kimi-code/en/reference/kimi-acp.html',
+  }),
+  ...acpPreset('acp-custom', 'Custom ACP agent', '', 'Any agent that speaks the Agent Client Protocol over stdio: enter the command that starts it in ACP mode.', {
+    label: 'ACP agent list',
+    url: 'https://agentclientprotocol.com/overview/agents',
+  }),
+
   // ---- Local ----
   { id: 'ollama', name: 'Ollama', group: 'Local', baseUrl: 'http://localhost:11434/v1', chatApi: 'openai', keyRequired: false, note: 'Use a model with tool support; vision models (qwen2.5vl, gemma3, llama3.2-vision) can also look at images.' },
   { id: 'lmstudio', name: 'LM Studio', group: 'Local', baseUrl: 'http://localhost:1234/v1', chatApi: 'openai', keyRequired: false },
@@ -256,11 +287,30 @@ export const PRESETS: Preset[] = [
   { id: 'demo', name: 'Demo (offline)', group: 'Other', baseUrl: '', chatApi: 'demo', imageApi: 'demo', keyRequired: false, corsOk: true, note: 'No AI: echoes your message into placeholder images. For trying the UI.' },
 ];
 
+function acpPreset(id: string, name: string, command: string, note: string, link: { label: string; url: string }): Preset[] {
+  return [
+    {
+      id,
+      name,
+      group: 'Agents (ACP, local app only)',
+      baseUrl: '',
+      chatApi: 'acp',
+      keyRequired: false,
+      corsOk: true,
+      extra: { command },
+      note:
+        note +
+        ' Alembic starts the agent on this computer and uses it as a chat model: it gets no file, terminal or web access through Alembic, and Alembic’s image tools are described to it as text. Replies are slower than an API.',
+      link,
+    },
+  ];
+}
+
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id) ?? PRESETS.find((p) => p.id === 'custom')!;
 
 export const isLocalUrl = (u: string) => /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u);
 
-export const CHAT_API_LABEL: Record<ChatApi, string> = { openai: 'OpenAI-compatible', anthropic: 'Anthropic Messages', demo: 'Demo' };
+export const CHAT_API_LABEL: Record<ChatApi, string> = { openai: 'OpenAI-compatible', anthropic: 'Anthropic Messages', acp: 'ACP agent (local program)', demo: 'Demo' };
 export const IMAGE_API_LABEL: Record<ImageApi, string> = {
   'openai-images': 'OpenAI Images API (/images/generations)',
   'chat-image': 'OpenRouter style (/images, or image output from chat)',

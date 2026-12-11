@@ -1,4 +1,5 @@
 import type { Connection } from '../../db/schema';
+import { AcpProvider } from './acp';
 import { AnthropicProvider } from './anthropic';
 import { DemoProvider } from './demo';
 import { OpenAICompatProvider } from './openaiCompat';
@@ -8,6 +9,8 @@ export function getLLM(conn: Connection): LLMProvider {
   switch (conn.chatApi) {
     case 'anthropic':
       return new AnthropicProvider(conn);
+    case 'acp':
+      return new AcpProvider(conn);
     case 'demo':
       return new DemoProvider();
     case 'openai':

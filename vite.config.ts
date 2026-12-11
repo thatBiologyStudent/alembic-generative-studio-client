@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { handleProxy } from './server/proxyCore';
 import { handleSync, memoryStore } from './server/syncCore';
+import { handleAcp } from './server/acpBridge';
 
 /**
  * Where the local server (start.bat) relays sync handshakes. Default: the public deployment, so a local copy
@@ -93,6 +94,26 @@ function studioProxy(): Plugin {
   };
 }
 
+/** Serves /api/acp/* from the local server (start.bat): runs ACP agents (Gemini CLI, Mistral Vibe, …) for chat. */
+function studioAcp(): Plugin {
+  const mw: Connect.NextHandleFunction = (req, res, next) => {
+    if (!req.url?.includes('/api/acp/')) return next();
+    handleAcp(req, res)
+      .then((handled) => {
+        if (!handled) next();
+      })
+      .catch((e) => {
+        if (!res.headersSent) res.statusCode = 500;
+        res.end(`ACP bridge error: ${(e as Error).message}`);
+      });
+  };
+  return {
+    name: 'studio-acp',
+    configureServer: (s) => void s.middlewares.use(mw),
+    configurePreviewServer: (s) => void s.middlewares.use(mw),
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   // Serve from a sub-path when hosted inside another site, e.g. APP_BASE=/tools/alembic/ (default: site root).
   base: mode === 'native' ? '/' : process.env.APP_BASE || '/',
@@ -101,6 +122,7 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     studioProxy(),
     studioSync(),
+    studioAcp(),
     // Installable app + offline app shell. Only the app's own files are cached: provider calls and
     // /api/proxy always go to the network. Paths follow `base`, so sub-path hosting works too.
     VitePWA({
