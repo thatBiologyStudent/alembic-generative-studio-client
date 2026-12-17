@@ -1,3 +1,4 @@
+mod lansync;
 mod media;
 #[cfg(desktop)]
 mod acp;
@@ -18,7 +19,8 @@ pub fn run() {
 
     let builder = builder
         .plugin(tauri_plugin_http::init())
-        .plugin(media::init());
+        .plugin(media::init())
+        .manage(lansync::SyncServerState::default());
 
     #[cfg(desktop)]
     let builder = builder
@@ -47,7 +49,11 @@ pub fn run() {
             acp::acp_send,
             acp::acp_kill,
             acp::acp_kill_all,
-            media::open_external
+            media::open_external,
+            lansync::sync_server_start,
+            lansync::sync_server_stop,
+            lansync::sync_respond,
+            lansync::sync_local_addresses
         ]);
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -58,7 +64,11 @@ pub fn run() {
         media::publish_media,
         media::place_media,
         media::remove_media,
-        media::open_external
+        media::open_external,
+        lansync::sync_server_start,
+        lansync::sync_server_stop,
+        lansync::sync_respond,
+        lansync::sync_local_addresses
     ]);
 
     builder

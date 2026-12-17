@@ -47,8 +47,22 @@ You can also download the `.apk` from [Releases](https://github.com/thatBiologyS
 - Projects, chats, images, providers and keys stay on the device, in the app's own storage. Nothing is uploaded except the requests to the providers you add.
 - **Media output** (Settings): every image is also saved as a file, in `<folder>\<project name>\`. The default folder is `projects\` next to the app on Windows and `DCIM/alembic/` on Android. **Choose folder…** picks another one (on Android through the system folder picker), **Use default** switches back. New saves go to the current folder; files already saved stay where they are.
 - **Deleting** images (one at a time, or several with **Select** in the gallery) or a project also deletes their saved files. Other files you put in those folders stay.
-- **Backup & restore** and **Sync** work like on the web, so you can move projects between the app, other devices and the website. Synced projects are saved to the output folder too.
-- To move from the web version: on the website, **Settings → Backup everything**, then in the app **Settings → Backup & restore → Restore**. Or use **Sync** with a code.
+- **Sync over Wi-Fi** between the Windows app and the Android app, with no server in between. The PC shows a 6-digit code, the phone enters it and finds the PC on your home network; the data goes straight from one device to the other, encrypted. Synced projects are saved to the output folder too. See [Sync between PC and phone](#sync-between-pc-and-phone).
+- **Backup & restore** works like on the web. To move from the web version: on the website, **Settings → Backup everything**, then in the app **Settings → Backup & restore → Restore**.
+
+## Sync between PC and phone
+
+Move projects (with chats and images), providers and settings between the Windows app and the Android app over your home Wi-Fi.
+
+- **PC → phone:** on the PC, **Sync** (project list) → **Send from this device**, choose what to send, **Create code**. On the phone, **Sync** → **Receive on this device** and enter the code.
+- **Phone → PC:** on the PC, **Sync** → **Receive on this device** → **Show a code**. On the phone, **Sync** → **Send from this device**, choose what to send, **Send to my PC** and enter the code.
+- **PC → PC** works the same way as PC → phone.
+
+The phone looks for the PC on its own network; if it doesn't find it, enter the address the PC shows. The first time, Windows may ask whether Alembic may use private networks: allow it, or the phone can't reach the PC.
+
+On the receiving device new projects are added, a project it already has is replaced only when the sent copy is newer, providers are added or updated (an existing key is kept when none is sent), and settings are taken over.
+
+How it works: the PC listens on port 47331 while the code is shown, and nothing else is involved. The code is good for 10 minutes and for one device, and the PC stops accepting tries after 5 wrong codes. Everything sent is encrypted (AES-256-GCM) with a key that only the two devices know.
 
 ## Google Flow and Bing Image Creator (Windows)
 

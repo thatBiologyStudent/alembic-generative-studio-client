@@ -3,52 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { handleProxy } from './server/proxyCore';
-import { handleSync, memoryStore } from './server/syncCore';
 import { handleAcp } from './server/acpBridge';
-
-/**
- * Where the local server (start.bat) relays sync handshakes. Default: the public deployment, so a local copy
- * and the hosted site can sync with each other. ALEMBIC_SYNC_SERVER=local keeps it on this machine only
- * (in memory); any other URL points it at your own deployment's /api/sync.
- */
-const DEFAULT_SYNC_SERVER = 'https://thatbio.vercel.app/tools/alembic/api/sync';
-const SYNC_SERVER = (process.env.ALEMBIC_SYNC_SERVER ?? DEFAULT_SYNC_SERVER).trim();
-const SYNC_UPSTREAM = /^https?:\/\//i.test(SYNC_SERVER) ? SYNC_SERVER : '';
-
-async function readBody(req: Connect.IncomingMessage): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  return Buffer.concat(chunks);
-}
-
-/** Serves /api/sync locally: forwards to the hosted relay, or keeps codes in memory. */
-function studioSync(): Plugin {
-  const store = memoryStore();
-  const mw: Connect.NextHandleFunction = async (req, res, next) => {
-    const path = req.url?.split('?')[0] ?? '';
-    if (!path.endsWith('/api/sync')) return next();
-    const query = req.url!.slice(path.length);
-    const method = req.method ?? 'GET';
-    const body = method === 'POST' ? (await readBody(req)).toString('utf8') : undefined;
-    let r: Response;
-    try {
-      r = SYNC_UPSTREAM
-        ? await fetch(SYNC_UPSTREAM + query, { method, body, headers: { 'content-type': 'application/json' } })
-        : await handleSync(new Request(`http://localhost/api/sync${query}`, { method, body, headers: { 'content-type': 'application/json' } }), store);
-    } catch (e) {
-      r = new Response(JSON.stringify({ error: `Sync server not reachable (${SYNC_UPSTREAM}): ${(e as Error).message}` }), { status: 502 });
-    }
-    res.statusCode = r.status;
-    res.setHeader('content-type', 'application/json');
-    res.setHeader('cache-control', 'no-store');
-    res.end(await r.text());
-  };
-  return {
-    name: 'studio-sync',
-    configureServer: (s) => void s.middlewares.use(mw),
-    configurePreviewServer: (s) => void s.middlewares.use(mw),
-  };
-}
 
 /** Serves /api/proxy from the local dev/preview server (start.bat). Local targets are allowed here. */
 function studioProxy(): Plugin {
@@ -121,7 +76,6 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     studioProxy(),
-    studioSync(),
     studioAcp(),
     // Installable app + offline app shell. Only the app's own files are cached: provider calls and
     // /api/proxy always go to the network. Paths follow `base`, so sub-path hosting works too.
@@ -155,10 +109,6 @@ export default defineConfig(({ mode }) => ({
       devOptions: { enabled: false },
     }),
   ],
-  define: {
-    // the hosted app a phone should open when it scans a sync QR code shown by a local copy
-    __SYNC_PUBLIC_URL__: JSON.stringify(SYNC_UPSTREAM.replace(/api\/sync\/?$/, '')),
-  },
   server: { port: 5178, host: 'localhost' },
   preview: { port: 5178, host: 'localhost' },
 }));
