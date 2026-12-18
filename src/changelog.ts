@@ -1,6 +1,14 @@
 /** App changelog, newest first. APP_VERSION is the newest entry's version. */
 export const CHANGELOG: { version: string; date: string; title: string; items: string[] }[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-18',
+    title: 'Small fix',
+    items: [
+      'Fixed a UI design slip-up: the selected tab in the right panel is grey again, like in Mezzanine, instead of gold.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-18',
     title: 'New look',
