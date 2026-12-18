@@ -7,7 +7,7 @@ export const CHANGELOG: { version: string; date: string; title: string; items: s
     items: [
       'Phone: the prompt boxes no longer shrink to a sliver after switching between the Images and Assistant tabs.',
       'Phone: the bottom tabs keep their full height above the gesture bar.',
-      'Alembic now also runs inside Mezzanine 0.4 as an addon: design character portraits and a world\'s NPC portraits and location backdrops, using your Mezzanine connections.',
+      'Alembic now also runs inside Mezzanine 0.9 as an addon: design character portraits and a world\'s NPC portraits and location backdrops, using your Mezzanine connections.',
     ],
   },
   {
