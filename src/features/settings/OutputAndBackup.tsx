@@ -17,12 +17,13 @@ import {
   type OutputMode,
   type OutputSettings,
 } from '../../lib/output';
+import { chooseNativeOutputRoot, flushNativeOutput, nativeOutputRoot, resetNativeOutputRoot, useNativeOutput, type NativeOutputRoot } from '../../lib/nativeOutput';
 import { downloadBlob } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI } from '../../store/ui';
-import { chooseNativeOutputRoot, flushNativeOutput, nativeOutputRoot, resetNativeOutputRoot, useNativeOutput, type NativeOutputRoot } from '../../lib/nativeOutput';
 import { Spinner } from '../../components/common';
 
+/** Installed app: media output goes to a real folder (Tauri), not the browser download/folder APIs. */
 export function NativeOutputSection() {
   const [root, setRoot] = useState<NativeOutputRoot>();
   const [locationError, setLocationError] = useState<string>();
@@ -47,18 +48,18 @@ export function NativeOutputSection() {
   };
 
   return (
-    <section className="card p-5 text-sm">
-      <h2 className="mb-2 flex items-center gap-2 font-semibold">
-        <HardDrive size={18} className="text-accent2" /> Media output
-      </h2>
-      <p className="text-xs text-muted">Alembic saves every image and video in a folder per project inside this folder.</p>
+    <div className="text-sm">
+      <p className="mb-3 flex items-start gap-2 text-xs text-muted">
+        <HardDrive size={15} className="mt-0.5 shrink-0 text-accent" />
+        <span>Alembic saves every image and video in a folder per project inside this folder.</span>
+      </p>
       {root && (
-        <p className="mt-2 break-all select-all font-mono text-xs">
+        <p className="mb-3 break-all rounded-lg border border-line bg-bg px-3 py-2 font-mono text-xs select-all">
           {root.root}
           {!root.custom && <span className="ml-2 font-sans text-muted">(default)</span>}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={busy} onClick={() => void change(chooseNativeOutputRoot)}>
           <FolderOpen size={14} /> Choose folder…
         </button>
@@ -70,9 +71,17 @@ export function NativeOutputSection() {
       </div>
       <p className="mt-2 text-xs text-muted">Only new saves go to a newly chosen folder; files already saved stay where they are.</p>
       {pending > 0 && <p className="mt-2 text-xs text-muted">Files waiting to save: {pending}</p>}
-      {(locationError || error) && <p className="mt-2 text-xs text-red-400" role="alert">{locationError || error}</p>}
-      {error && <button className="btn mt-2" onClick={() => void flushNativeOutput()}>Retry saving</button>}
-    </section>
+      {(locationError || error) && (
+        <p className="mt-2 text-xs text-red-400" role="alert">
+          {locationError || error}
+        </p>
+      )}
+      {error && (
+        <button className="btn mt-2" onClick={() => void flushNativeOutput()}>
+          Retry saving
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -121,11 +130,7 @@ export function OutputSection() {
   );
 
   return (
-    <section className="card p-5 text-sm">
-      <div className="mb-1 flex items-center gap-2">
-        <HardDrive size={18} className="text-accent2" />
-        <h2 className="font-semibold">Image output</h2>
-      </div>
+    <div className="text-sm">
       <p className="mb-4 text-xs text-muted">Save every generated image to disk automatically, in addition to the gallery. This setting applies to this browser.</p>
 
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
@@ -148,7 +153,7 @@ export function OutputSection() {
             key={m}
             disabled={m === 'folder' && !canFolder}
             onClick={() => setMode(m)}
-            className={`rounded-lg border p-3 text-left transition disabled:opacity-40 ${s.mode === m ? 'border-accent bg-accent/15' : 'border-line bg-panel2 hover:border-zinc-500'}`}
+            className={`rounded-lg border p-3 text-left transition disabled:opacity-40 ${s.mode === m ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : 'border-line bg-panel2 hover:border-zinc-500'}`}
           >
             <div className="font-medium">{label}</div>
             <div className="mt-0.5 text-[11px] leading-snug text-muted">{hint}</div>
@@ -166,19 +171,20 @@ export function OutputSection() {
       )}
 
       {s.mode === 'folder' && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2">
-          <FolderOpen size={15} className="text-muted" />
-          <span className="font-mono text-xs">{folder ?? 'no folder chosen'}</span>
-          {needsPermission && <span className="rounded bg-amber-900/60 px-1.5 text-[11px] text-amber-200">access needs to be allowed again</span>}
-          {pending > 0 && <span className="text-[11px] text-muted">{pending} image(s) waiting</span>}
-          <div className="flex-1" />
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2">
+          <FolderOpen size={15} className="shrink-0 text-accent" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={folder}>
+            {folder ?? 'no folder chosen'}
+          </span>
+          {needsPermission && <span className="shrink-0 rounded bg-amber-900/60 px-1.5 text-[11px] text-amber-200">access needs to be allowed again</span>}
+          {pending > 0 && <span className="shrink-0 text-[11px] text-muted">{pending} image(s) waiting</span>}
           {needsPermission && (
-            <button className="btn-primary" onClick={() => reconnectOutputFolder()}>
+            <button className="btn-primary shrink-0" onClick={() => reconnectOutputFolder()}>
               Allow access
             </button>
           )}
           <button
-            className="btn"
+            className="btn shrink-0"
             onClick={async () => {
               try {
                 setFolder(await pickOutputFolder());
@@ -208,7 +214,7 @@ export function OutputSection() {
           <Opt k="includeUploads" label="Also save uploaded reference images" />
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -224,27 +230,34 @@ export function BackupSection() {
   }, []);
 
   return (
-    <section className="card p-5 text-sm">
-      <div className="mb-1 flex items-center gap-2">
-        <Archive size={18} className="text-accent2" />
-        <h2 className="font-semibold">Backup & restore</h2>
-      </div>
+    <div className="text-sm">
       <p className="mb-4 text-xs text-muted">
         Everything lives in this browser only. A backup is one .zip with all projects (chats and images), providers and settings — use it to move to another
         browser or computer, or as insurance against the browser clearing site data.
       </p>
-      {canSync && (
+      {canSync ? (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2">
-          <ArrowLeftRight size={15} className="text-muted" />
-          <span className="mr-auto text-xs text-muted">
+          <ArrowLeftRight size={15} className="shrink-0 text-accent" />
+          <span className="mr-auto min-w-0 flex-1 text-xs text-muted">
             <b className="text-zinc-200">Sync over Wi-Fi</b> — send projects, providers and settings between this app on your PC and on your phone with a short code.
           </span>
-          <button className="btn" onClick={() => openSync('send')}>
+          <button className="btn shrink-0 py-1 text-xs" onClick={() => openSync('send')}>
             <ArrowUpFromLine size={14} /> Send
           </button>
-          <button className="btn" onClick={() => openSync('receive')}>
+          <button className="btn shrink-0 py-1 text-xs" onClick={() => openSync('receive')}>
             <ArrowDownToLine size={14} /> Receive
           </button>
+        </div>
+      ) : (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-line bg-bg px-3 py-2">
+          <Archive size={15} className="mt-0.5 shrink-0 text-accent" />
+          <span className="min-w-0 flex-1 text-xs text-muted">
+            <b className="text-zinc-200">Moving to the app?</b> Back up everything here, then in the{' '}
+            <a className="text-accent2 underline" href="https://github.com/thatBiologyStudent/alembic-generative-studio-client" target="_blank" rel="noreferrer">
+              Windows or Android app
+            </a>{' '}
+            open Settings → Backup &amp; restore → Restore. The app can also sync between your PC and phone over your Wi-Fi.
+          </span>
         </div>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -305,21 +318,21 @@ export function BackupSection() {
       </button>
       <p className="mt-2 text-xs text-muted">Restoring merges: projects already in this browser are skipped, providers are added or updated.</p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs">
-        <ShieldCheck size={14} className={prot === 'protected' ? 'text-emerald-400' : 'text-muted'} />
+      <div className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-xs">
+        <ShieldCheck size={14} className={prot === 'protected' ? 'mt-0.5 shrink-0 text-emerald-400' : 'mt-0.5 shrink-0 text-muted'} />
         {prot === 'protected' ? (
-          <span className="text-emerald-300">Storage is protected — the browser won’t clear it to free up space.</span>
+          <span className="min-w-0 flex-1 text-emerald-300">Storage is protected — the browser won’t clear it to free up space.</span>
         ) : prot === 'unsupported' ? (
-          <span className="text-muted">This browser can’t protect site storage. Make regular backups.</span>
+          <span className="min-w-0 flex-1 text-muted">This browser can’t protect site storage. Make regular backups.</span>
         ) : (
           <>
-            <span className="text-muted">The browser may clear this site’s data when disk space runs low.</span>
-            <button className="btn py-1 text-xs" onClick={async () => setProt(await protectStorage())}>
+            <span className="min-w-0 flex-1 text-muted">The browser may clear this site’s data when disk space runs low.</span>
+            <button className="btn shrink-0 py-1 text-xs" onClick={async () => setProt(await protectStorage())}>
               <RotateCcw size={12} /> Protect storage
             </button>
           </>
         )}
       </div>
-    </section>
+    </div>
   );
 }

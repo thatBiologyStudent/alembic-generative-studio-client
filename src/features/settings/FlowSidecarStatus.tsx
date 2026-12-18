@@ -96,10 +96,10 @@ export function SidecarStatus({ spec, onModels }: { spec: SidecarSpec; onModels?
     !state || checking
       ? 'border-line text-muted'
       : state.level === 'ok'
-        ? 'border-emerald-900/60 bg-emerald-950/40 text-emerald-300'
+        ? 'border-[#6BC28B]/40 bg-[#6BC28B]/10 text-[#6BC28B]'
         : state.level === 'warn'
-          ? 'border-amber-900/60 bg-amber-950/30 text-amber-300'
-          : 'border-red-900/60 bg-red-950/40 text-red-300';
+          ? 'border-accent/40 bg-accent/10 text-[#E5AB52]'
+          : 'border-[#E06B78]/40 bg-[#E06B78]/10 text-[#E06B78]';
   const notInstalled = state?.level === 'error' && !state.hello;
   const update = useNewerRelease(spec.repoUrl, state?.hello?.version);
 
@@ -132,7 +132,7 @@ export function SidecarStatus({ spec, onModels }: { spec: SidecarSpec; onModels?
             </a>
           )}
           {update && (
-            <div className="rounded border border-amber-900/60 bg-amber-950/30 px-2 py-1 text-amber-300">
+            <div className="rounded-lg border border-accent/30 bg-[#1F1A12] px-2 py-1 text-[#F6E8CC]">
               {spec.name} {update.version} is available (you have {state?.hello?.version}).{' '}
               <a className="inline-flex items-center gap-1 text-accent2 hover:underline" href={update.url} target="_blank" rel="noreferrer">
                 Open release <ExternalLink size={10} />

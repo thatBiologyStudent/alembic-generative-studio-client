@@ -169,11 +169,11 @@ export function CutoutTab({ project, image }: { project: Project; image: ImageRe
           <input type="color" value={hex} onChange={(e) => patch({ color: hexToRgb(e.target.value) })} className="h-6 w-8 cursor-pointer rounded border border-line bg-bg" />
           <span className="font-mono text-xs text-zinc-400">{hex}</span>
         </label>
-        <button className={`btn ${picking ? 'border-accent' : ''}`} onClick={() => useSprite.setState({ picking: !picking })} title="Click the background in the image to pick its colour">
+        <button className={`btn ${picking ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : ''}`} onClick={() => useSprite.setState({ picking: !picking })} title="Click the background in the image to pick its colour">
           <Pipette size={13} /> {picking ? 'Click the image…' : 'Pick from image'}
         </button>
         <button
-          className={`btn ${showOriginal ? 'border-accent' : ''}`}
+          className={`btn ${showOriginal ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : ''}`}
           onPointerDown={() => useSprite.setState({ showOriginal: true })}
           onPointerUp={() => useSprite.setState({ showOriginal: false })}
           onPointerLeave={() => useSprite.setState({ showOriginal: false })}

@@ -5,17 +5,13 @@ import {
   Copy,
   Eraser,
   FileText,
-  Info,
   Layers,
   Accessibility,
-  Crop as CropIcon,
-  Film,
   Maximize2,
   MessageSquarePlus,
   Palette,
   RefreshCcw,
   Save,
-  Scissors,
   Sparkles,
   UserRound,
   Wand2,
@@ -44,6 +40,7 @@ import { CutoutTab } from './Cutout';
 import { CropTab } from './Crop';
 import { AnimateTab } from './Animate';
 import { askConfirm } from '../../components/ConfirmDialog';
+import { useTools } from './ToolsContext';
 
 export type ActionTab = 'info' | 'edit' | 'img2img' | 'crop' | 'animate' | 'cutout' | 'character' | 'style' | 'pose' | 'describe' | 'upscale';
 
@@ -66,71 +63,13 @@ function useCaps(project: Project) {
   }, [project.imageConnId]);
 }
 
-const TABS: { id: ActionTab; label: string; icon: ReactNode }[] = [
-  { id: 'info', label: 'Info', icon: <Info size={14} /> },
-  { id: 'edit', label: 'Edit / Inpaint', icon: <Brush size={14} /> },
-  { id: 'img2img', label: 'img2img', icon: <Layers size={14} /> },
-  { id: 'crop', label: 'Crop & resize', icon: <CropIcon size={14} /> },
-  { id: 'animate', label: 'Animate', icon: <Film size={14} /> },
-  { id: 'cutout', label: 'Remove background', icon: <Scissors size={14} /> },
-  { id: 'character', label: 'Extract character', icon: <UserRound size={14} /> },
-  { id: 'style', label: 'Extract style', icon: <Palette size={14} /> },
-  { id: 'pose', label: 'Pose (beta)', icon: <Accessibility size={14} /> },
-  { id: 'describe', label: 'Describe', icon: <FileText size={14} /> },
-  { id: 'upscale', label: 'Upscale', icon: <Maximize2 size={14} /> },
-];
-
-export function ActionsPanel(props: Props) {
-  const { tab, setTab, project } = props;
+/** Backend capabilities each tool panel needs (shared by the phone tool panel and the desktop inspector). */
+function useToolCaps(project: Project) {
   const caps = useCaps(project);
   const editCaps = useLiveQuery(async () => (await resolveSlot(project, 'edit'))?.backend.capabilities, [project]);
   const i2iCaps = useLiveQuery(async () => (await resolveSlot(project, 'img2img'))?.backend.capabilities, [project]);
   const upTarget = useLiveQuery(() => resolveSlot(project, 'upscale'), [project]);
-  const [height, setHeight] = useState(250);
-
-  return (
-    <div className="flex shrink-0 flex-col border-t border-line bg-panel sm:flex-row" style={{ height }}>
-      <nav className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-line p-1.5 sm:w-44 sm:flex-col sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0">
-        {TABS.map((t) => {
-          // Edit / img2img / Upscale stay clickable: each tab has its own model picker
-          const disabled = false;
-          return (
-            <button
-              key={t.id}
-              disabled={!!disabled}
-              onClick={() => setTab(t.id)}
-              title={disabled ? 'Not supported by the current image backend' : undefined}
-              className={`flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs whitespace-nowrap transition disabled:opacity-30 ${
-                tab === t.id ? 'bg-accent/20 text-white' : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
-              }`}
-            >
-              {t.icon} {t.label}
-            </button>
-          );
-        })}
-        <div className="hidden flex-1 sm:block" />
-        <button
-          className="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[10px] whitespace-nowrap text-zinc-600 hover:text-zinc-300"
-          onClick={() => setHeight((h) => (h > 300 ? 250 : 380))}
-        >
-          {height > 300 ? 'Smaller panel' : 'Larger panel'}
-        </button>
-      </nav>
-      <div className="min-w-0 flex-1 overflow-y-auto p-3">
-        {tab === 'info' && <InfoTab {...props} caps={caps} />}
-        {tab === 'edit' && <EditTab {...props} caps={editCaps} />}
-        {tab === 'img2img' && <Img2ImgTab {...props} caps={i2iCaps} />}
-        {tab === 'crop' && <CropTab project={project} image={props.image} />}
-        {tab === 'animate' && <AnimateTab project={project} image={props.image} />}
-        {tab === 'cutout' && <CutoutTab project={project} image={props.image} />}
-        {tab === 'character' && <CharacterTab {...props} caps={caps} />}
-        {tab === 'style' && <StyleTab {...props} caps={caps} />}
-        {tab === 'pose' && <PoseTab {...props} caps={caps} />}
-        {tab === 'describe' && <DescribeTab {...props} caps={caps} />}
-        {tab === 'upscale' && <UpscaleTab {...props} caps={caps} canUpscale={!!upTarget} />}
-      </div>
-    </div>
-  );
+  return { caps, editCaps, i2iCaps, upTarget };
 }
 
 type TabProps = Props & { caps?: BackendCapabilities };
@@ -190,7 +129,7 @@ function Count({ value, onChange }: { value: number; onChange: (n: number) => vo
 }
 
 // ---------------- Info ----------------
-function InfoTab({ project, image }: TabProps) {
+export function InfoTab({ project, image }: { project: Project; image: ImageRecord }) {
   const parent = useLiveQuery(() => (image.parentId ? db.images.get(image.parentId) : undefined), [image.parentId]);
   const children = useLiveQuery(() => db.images.where('parentId').equals(image.id).toArray(), [image.id]);
   const { prefill, toast } = useUI.getState();
@@ -312,10 +251,10 @@ function EditTab({ project, image, caps, mask, brush, setBrush, erase, setErase 
       {noMask && <p className="text-[11px] text-amber-400">This edit backend has no masked inpainting — paint nothing and describe the change, or use the img2img tab.</p>}
       <Row>
         <span className="text-xs text-muted">Paint the area to change:</span>
-        <button className={`btn ${!erase ? 'border-accent' : ''}`} onClick={() => setErase(false)}>
+        <button className={`btn ${!erase ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : ''}`} onClick={() => setErase(false)}>
           <Brush size={13} /> Brush
         </button>
-        <button className={`btn ${erase ? 'border-accent' : ''}`} onClick={() => setErase(true)}>
+        <button className={`btn ${erase ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : ''}`} onClick={() => setErase(true)}>
           <Eraser size={13} /> Eraser
         </button>
         <label className="flex items-center gap-2 text-xs text-muted">
@@ -429,7 +368,7 @@ function DetailControls({ d, what }: { d: ReturnType<typeof useDetail>; what: 'c
         <label className="block w-56 max-w-full text-xs text-muted">
           <span className="flex justify-between">
             {DETAILS.map((x, n) => (
-              <button key={x} type="button" onClick={() => d.setDetail(x)} className={n === i ? 'text-zinc-200' : 'hover:text-zinc-300'}>
+              <button key={x} type="button" onClick={() => d.setDetail(x)} className={n === i ? 'text-[#E5AB52]' : 'hover:text-[#ECEAE4]'}>
                 {DETAIL_INFO[x].label}
               </button>
             ))}
@@ -503,7 +442,7 @@ function CharacterTab({ project, image, caps }: TabProps) {
               return (
                 <span
                   key={c.id}
-                  className={`flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs ${on ? 'border-accent bg-accent/20 text-white' : 'border-line bg-panel2'}`}
+                  className={`flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs ${on ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : 'border-line bg-panel2'}`}
                   title={c.prompt}
                 >
                   <button onClick={() => void setPresetActive(project, 'character', c.id, !on)}>{c.name}</button>
@@ -590,7 +529,7 @@ function StyleTab({ project, image, caps }: TabProps) {
             {styles.map((st) => (
               <span
                 key={st.id}
-                className={`flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs ${active === st.id ? 'border-accent bg-accent/20 text-white' : 'border-line bg-panel2'}`}
+                className={`flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs ${active === st.id ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : 'border-line bg-panel2'}`}
                 title={st.prompt}
               >
                 <button onClick={() => setActive(active === st.id ? undefined : st.id)}>{st.name}</button>
@@ -710,7 +649,7 @@ function UpscaleTab({ project, image, canUpscale }: TabProps & { canUpscale: boo
       {!canUpscale && <p className="text-[11px] text-amber-400">Pick an upscale model (e.g. a NanoGPT upscaler) — your generate backend has no built-in upscaler.</p>}
       <Row>
         {[1.5, 2, 3, 4].map((s) => (
-          <button key={s} className={`btn ${scale === s ? 'border-accent' : ''}`} onClick={() => setScale(s)}>
+          <button key={s} className={`btn ${scale === s ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : ''}`} onClick={() => setScale(s)}>
             ×{s}
           </button>
         ))}
@@ -723,4 +662,36 @@ function UpscaleTab({ project, image, canUpscale }: TabProps & { canUpscale: boo
       </button>
     </div>
   );
+}
+
+/** A single tool's panel without the drawer chrome — used by the desktop inspector's Image tab.
+ *  Tool state (tab, brush, erase, mask) comes from the shared ToolsContext. */
+export function ActionToolPanel({ project, image, tab }: { project: Project; image: ImageRecord; tab: ActionTab }) {
+  const { setTab, mask, brush, setBrush, erase, setErase } = useTools();
+  const { caps, editCaps, i2iCaps, upTarget } = useToolCaps(project);
+  const props: Props = { project, image, tab, setTab, mask, brush, setBrush, erase, setErase };
+  switch (tab) {
+    case 'info':
+      return <InfoTab project={project} image={image} />;
+    case 'edit':
+      return <EditTab {...props} caps={editCaps} />;
+    case 'img2img':
+      return <Img2ImgTab {...props} caps={i2iCaps} />;
+    case 'crop':
+      return <CropTab project={project} image={image} />;
+    case 'animate':
+      return <AnimateTab project={project} image={image} />;
+    case 'cutout':
+      return <CutoutTab project={project} image={image} />;
+    case 'character':
+      return <CharacterTab {...props} caps={caps} />;
+    case 'style':
+      return <StyleTab {...props} caps={caps} />;
+    case 'pose':
+      return <PoseTab {...props} caps={caps} />;
+    case 'describe':
+      return <DescribeTab {...props} caps={caps} />;
+    case 'upscale':
+      return <UpscaleTab {...props} caps={caps} canUpscale={!!upTarget} />;
+  }
 }

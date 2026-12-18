@@ -90,8 +90,8 @@ export default defineConfig(({ mode }) => ({
         description: 'Bring-your-own-key studio for AI image generation. Everything stays in your browser.',
         lang: 'en',
         display: 'standalone',
-        theme_color: '#0c0c0f',
-        background_color: '#0c0c0f',
+        theme_color: '#0B0B0D',
+        background_color: '#0B0B0D',
         categories: ['graphics', 'productivity'],
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },

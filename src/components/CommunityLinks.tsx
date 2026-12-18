@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Bug, ExternalLink, Github } from 'lucide-react';
 import { isNative } from '../lib/native';
 import { openExternal } from '../features/settings/AppUpdates';
@@ -6,7 +7,7 @@ import { openExternal } from '../features/settings/AppUpdates';
 export const DISCORD_INVITE = 'https://discord.gg/xmERHKqrb5';
 export const ISSUES_PAGE = 'https://github.com/thatBiologyStudent/alembic-generative-studio-client/issues';
 
-/** In the installed app, links open in the system browser instead of inside the app window. */
+/** In the installed app, links open in the system browser instead of inside the WebView. */
 const onLinkClick = (e: ReactMouseEvent<HTMLAnchorElement>) => {
   if (!isNative) return;
   e.preventDefault();
@@ -27,95 +28,182 @@ type Panel = 'discord' | 'bug' | null;
 const linkClass =
   'flex items-start gap-2.5 rounded-lg border border-line bg-panel2 px-3 py-2 text-left transition hover:border-accent/60 hover:bg-zinc-800';
 
-/** Discord and bug-report buttons for the project list header, each with a small panel below it. */
-export function CommunityLinks() {
+interface PanelPos {
+  left: number;
+  top?: number;
+  bottom?: number;
+  maxHeight?: number;
+}
+
+/**
+ * Discord and bug-report buttons with a small info panel.
+ * `compact` renders icon-only ghost buttons (sidebar / phone footers).
+ * `vertical` stacks the buttons (collapsed sidebar rail); the panel then opens to the
+ * RIGHT of the buttons (clamped on-screen) instead of right-edge-aligned over them.
+ * `buttonClassName` overrides the button classes (e.g. a fixed 36×36 slot in the rail).
+ * `variant="footer"` renders Mezzanine's labelled footer row (Discord / Report a bug,
+ * 11px, hover #15151B, open = #15151B bg); the panel still portals and places as now.
+ * The panel is portaled to document.body (ancestors with transform/filter/backdrop-filter —
+ * e.g. the settings Dialog — would otherwise break its fixed positioning) and placed before paint:
+ * below the buttons when it fits, otherwise above; clamped horizontally to stay on screen;
+ * maxHeight capped to the available space (the panel scrolls internally).
+ * z-[60]: above the Dialog/Sheet overlays (z-50), below toasts (z-100).
+ */
+export function CommunityLinks({
+  compact = false,
+  vertical = false,
+  buttonClassName,
+  variant,
+}: {
+  compact?: boolean;
+  vertical?: boolean;
+  buttonClassName?: string;
+  variant?: 'footer';
+}) {
   const [open, setOpen] = useState<Panel>(null);
-  /** The panel is placed against the window, under the buttons, so it never runs off a narrow screen. */
-  const [pos, setPos] = useState({ top: 0, right: 0 });
+  const [pos, setPos] = useState<PanelPos>({ left: 12, top: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(null);
+      const t = e.target as Node;
+      // the panel is portaled, so clicks inside it must count as inside too
+      if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      setOpen(null);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    const onScroll = (e: Event) => {
+      // scrolling inside the panel itself must not close it
+      if (panelRef.current?.contains(e.target as Node)) return;
+      setOpen(null);
+    };
     const close = () => setOpen(null);
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', close);
-    window.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('scroll', close, true);
+      document.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', close);
-      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
-  const toggle = (panel: Exclude<Panel, null>) => {
-    const r = rootRef.current?.getBoundingClientRect();
-    if (r) {
-      const width = Math.min(288, window.innerWidth - 24); // w-72, or the screen less its margins
-      const right = Math.min(Math.max(12, window.innerWidth - r.right), window.innerWidth - 12 - width);
-      setPos({ top: r.bottom + 8, right });
-    }
-    setOpen((cur) => (cur === panel ? null : panel));
-  };
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (!root || !panel) return;
+    const r = root.getBoundingClientRect();
+    const margin = 8;
+    const edge = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pw = panel.offsetWidth;
+    const ph = panel.offsetHeight;
+    const spaceBelow = vh - r.bottom - margin - edge;
+    const spaceAbove = r.top - margin - edge;
+    // open below when it fits (or has more room), otherwise above — footer buttons open upward
+    const openUp = ph > spaceBelow && spaceAbove > spaceBelow;
+    const avail = Math.max(openUp ? spaceAbove : spaceBelow, 120);
+    // horizontal: right-edge-aligned with the buttons, clamped on screen (left >= edge);
+    // vertical (left rail): to the right of the buttons so the panel never covers them
+    const left = vertical
+      ? Math.max(edge, Math.min(r.right + margin, vw - pw - edge))
+      : Math.max(edge, Math.min(r.right - pw, vw - pw - edge));
+    setPos(openUp ? { left, bottom: vh - r.top + margin, maxHeight: avail } : { left, top: r.bottom + margin, maxHeight: avail });
+  }, [open, vertical]);
+
+  const toggle = (panel: Exclude<Panel, null>) => setOpen((cur) => (cur === panel ? null : panel));
   const link = (href: string) => ({ href, target: '_blank', rel: 'noreferrer', onClick: onLinkClick });
+  const btnCls = buttonClassName ? `btn-ghost ${buttonClassName}` : compact ? 'btn-ghost p-1.5' : 'btn';
+
+  const panel = open ? (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label={open === 'discord' ? 'Discord server' : 'Report a bug'}
+      style={pos}
+      className="card fixed z-[60] max-h-[calc(100vh-1.5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto p-3.5 shadow-xl shadow-black/50"
+    >
+      {open === 'discord' ? (
+        <>
+          <p className="text-sm font-semibold text-zinc-100">Join the Discord</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            One server for all my apps: news about new versions, help with setup, bug reports and feature ideas, and a place to show what you made.
+          </p>
+          <a {...link(DISCORD_INVITE)} className={`${linkClass} mt-3 items-center`}>
+            <DiscordIcon size={16} className="shrink-0 text-[#8c96f5]" />
+            <span className="text-sm text-zinc-100">Open the invite</span>
+            <ExternalLink size={12} className="ml-auto text-muted" />
+          </a>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-semibold text-zinc-100">Report a bug</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">Say what you did, what happened and what you expected.</p>
+          <div className="mt-3 space-y-1.5">
+            <a {...link(ISSUES_PAGE)} className={linkClass}>
+              <Github size={16} className="mt-0.5 shrink-0 text-zinc-100" />
+              <span>
+                <span className="block text-sm text-zinc-100">GitHub issues</span>
+                <span className="block text-xs text-muted">Needs a GitHub account</span>
+              </span>
+            </a>
+            <a {...link(DISCORD_INVITE)} className={linkClass}>
+              <DiscordIcon size={16} className="mt-0.5 shrink-0 text-[#8c96f5]" />
+              <span>
+                <span className="block text-sm text-zinc-100">Discord</span>
+                <span className="block text-xs text-muted">Post in the bug-reports forum, and ask follow-up questions there</span>
+              </span>
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
+
+  if (variant === 'footer') {
+    // Mezzanine footer row: labelled buttons, open state = #15151B bg + ink text
+    const tabClass = (p: Exclude<Panel, null>) =>
+      `flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] transition-colors hover:bg-[#15151B] hover:text-[#ECEAE4] ${
+        open === p ? 'bg-[#15151B] text-[#ECEAE4]' : 'text-[#9C988D]'
+      }`;
+    return (
+      <div ref={rootRef} className="relative flex gap-1">
+        <button type="button" className={tabClass('discord')} onClick={() => toggle('discord')} aria-expanded={open === 'discord'} title="Join the Discord">
+          <DiscordIcon size={14} className="shrink-0 text-[#8C96F5]" /> Discord
+        </button>
+        <button type="button" className={tabClass('bug')} onClick={() => toggle('bug')} aria-expanded={open === 'bug'} title="Report a bug">
+          <Bug size={14} className="shrink-0 text-[#D99B3E]" /> Report a bug
+        </button>
+        {panel && createPortal(panel, document.body)}
+      </div>
+    );
+  }
 
   return (
-    <div ref={rootRef} className="relative flex items-center gap-2">
-      <button className="btn" onClick={() => toggle('discord')} aria-expanded={open === 'discord'} title="Join the Discord">
-        <DiscordIcon className="text-[#8c96f5]" /> <span className="hidden sm:inline">Discord</span>
+    <div ref={rootRef} className={`relative flex ${vertical ? 'flex-col items-center gap-1' : 'items-center gap-2'}`}>
+      <button
+        className={btnCls}
+        onClick={() => toggle('discord')}
+        aria-expanded={open === 'discord'}
+        title="Join the Discord"
+      >
+        <DiscordIcon className="text-[#8c96f5]" /> {!compact && <span className="hidden sm:inline">Discord</span>}
       </button>
-      <button className="btn" onClick={() => toggle('bug')} aria-expanded={open === 'bug'} title="Report a bug">
-        <Bug size={15} className="text-accent2" /> <span className="hidden sm:inline">Report a bug</span>
+      <button
+        className={btnCls}
+        onClick={() => toggle('bug')}
+        aria-expanded={open === 'bug'}
+        title="Report a bug"
+      >
+        <Bug size={15} className="text-accent2" /> {!compact && <span className="hidden sm:inline">Report a bug</span>}
       </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-label={open === 'discord' ? 'Discord server' : 'Report a bug'}
-          style={pos}
-          className="card fixed z-40 w-72 max-w-[calc(100vw-1.5rem)] p-3.5 shadow-xl shadow-black/50"
-        >
-          {open === 'discord' ? (
-            <>
-              <p className="text-sm font-semibold text-zinc-100">Join the Discord</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                One server for all my apps: news about new versions, help with setup, bug reports and feature ideas, and a place to
-                show what you made.
-              </p>
-              <a {...link(DISCORD_INVITE)} className={`${linkClass} mt-3 items-center`}>
-                <DiscordIcon size={16} className="shrink-0 text-[#8c96f5]" />
-                <span className="text-sm text-zinc-100">Open the invite</span>
-                <ExternalLink size={12} className="ml-auto text-muted" />
-              </a>
-            </>
-          ) : (
-            <>
-              <p className="text-sm font-semibold text-zinc-100">Report a bug</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">Say what you did, what happened and what you expected.</p>
-              <div className="mt-3 space-y-1.5">
-                <a {...link(ISSUES_PAGE)} className={linkClass}>
-                  <Github size={16} className="mt-0.5 shrink-0 text-zinc-100" />
-                  <span>
-                    <span className="block text-sm text-zinc-100">GitHub issues</span>
-                    <span className="block text-xs text-muted">Needs a GitHub account</span>
-                  </span>
-                </a>
-                <a {...link(DISCORD_INVITE)} className={linkClass}>
-                  <DiscordIcon size={16} className="mt-0.5 shrink-0 text-[#8c96f5]" />
-                  <span>
-                    <span className="block text-sm text-zinc-100">Discord</span>
-                    <span className="block text-xs text-muted">Post in the bug-reports forum, and ask follow-up questions there</span>
-                  </span>
-                </a>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {panel && createPortal(panel, document.body)}
     </div>
   );
 }

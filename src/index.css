@@ -1,16 +1,34 @@
 @import 'tailwindcss';
 @source not "../dist";
 @source not "../brand";
+/* notes/logs mention class names in prose (e.g. "rounded-full!") — keep them out of class detection */
+@source not "../.claudestral";
 
 @theme {
-  --color-bg: #0c0c0f;
-  --color-panel: #141418;
-  --color-panel2: #1b1b21;
-  --color-line: #2a2a33;
-  --color-muted: #8b8b99;
-  --color-accent: #8b5cf6;
-  --color-accent2: #a78bfa;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-bg: #0B0B0D;
+  --color-panel: #111115;
+  --color-panel2: #16161B;
+  --color-line: #23232B;
+  --color-muted: #9C988D;
+  --color-accent: #D99B3E;
+  --color-accent2: #E5AB52;
+
+  --color-obsidian-950: #0B0B0D; --color-obsidian-900: #111115; --color-obsidian-850: #16161B;
+  --color-obsidian-800: #1C1C22; --color-obsidian-700: #26262E; --color-obsidian-600: #363642;
+  --color-ink-100: #ECEAE4; --color-ink-200: #CFCBC0; --color-ink-300: #9C988D; --color-ink-400: #706D64;
+  --color-crimson: #C83E4D; --color-crimson-hover: #DC4F5F;
+
+  --color-zinc-50: #F4F2EC; --color-zinc-100: #ECEAE4; --color-zinc-200: #DDD9CF; --color-zinc-300: #CFCBC0;
+  --color-zinc-400: #9C988D; --color-zinc-500: #706D64; --color-zinc-600: #55524B; --color-zinc-700: #2E2E37;
+  --color-zinc-800: #202028; --color-zinc-900: #16161B; --color-zinc-950: #0B0B0D;
+
+  --color-violet-50: #FDF6EA; --color-violet-100: #FBEBD0; --color-violet-200: #F3D6A6; --color-violet-300: #EBC07D;
+  --color-violet-400: #E5AB52; --color-violet-500: #D99B3E; --color-violet-600: #B97F2C; --color-violet-700: #8F6122;
+  --color-violet-800: #5E4019; --color-violet-900: #3A2812; --color-violet-950: #22180B;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
@@ -20,42 +38,124 @@ body,
 }
 body {
   background: var(--color-bg);
-  color: #e7e7ee;
+  color: #ECEAE4;
   font-family: var(--font-sans);
+  letter-spacing: 0.008em;
   -webkit-font-smoothing: antialiased;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #3a3a46 transparent;
+h1,
+h2,
+.font-display {
+  font-family: var(--font-display);
+}
+code,
+kbd,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Global scrollbar styling lives in @layer base so utilities (e.g. no-scrollbar) can override it —
+   unlayered CSS would beat Tailwind's utilities layer in the cascade. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2B2B35 transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: #2B2B35;
+    border-radius: 3px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #3E3E4C;
+  }
+}
+
+/* Hide an element's scrollbar completely (utility layer, so it beats the base-layer rules above).
+   Note: once scrollbar-width is set, Chrome ignores ::-webkit-scrollbar rules, so set both. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #d99b3e;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel2 px-3 py-1.5 text-sm text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40;
+    border-color: #2A2A34;
+    background: #17171D;
+    color: #CFCBC0;
+  }
+  .btn:hover {
+    background: #202028;
+    border-color: #363642;
+    color: #ECEAE4;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40;
+    background: var(--color-accent);
+    color: #1A1208;
+  }
+  .btn-primary:hover {
+    background: #E5AB52;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-800 hover:text-white disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition disabled:opacity-40;
+    color: #CFCBC0;
+  }
+  .btn-ghost:hover {
+    background: #202028;
+    color: #eceae4;
+  }
+  /* Mezzanine: lucide icons inside buttons are amber. :where() keeps the specificity at
+     element level so an icon's own colour class (utilities layer) still wins. Exceptions:
+     primary buttons (amber fill, dark icon — .btn-primary), destructive buttons (red/crimson
+     text on the button), and disabled states (opacity handles those). */
+  :where(.btn:not(.btn-primary):not(.text-red-400):not(.text-crimson), .btn-ghost:not(.text-red-400):not(.text-crimson)) > svg {
+    color: var(--color-accent);
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-accent;
+    @apply w-full rounded-lg border px-2.5 py-1.5 text-sm outline-none;
+    border-color: #2A2A34;
+    background: #0E0E12;
+    color: #ECEAE4;
+  }
+  .input::placeholder {
+    color: #706D64;
+  }
+  .input:focus {
+    border-color: var(--color-accent);
   }
   .label {
-    @apply mb-1 block text-xs font-medium text-muted;
+    @apply mb-1 block text-[11px] font-medium;
+    color: #9c988d;
   }
   .card {
-    @apply rounded-xl border border-line bg-panel;
+    @apply rounded-xl border;
+    border-color: var(--color-line);
+    background: var(--color-panel);
   }
 }
 
 .checker {
-  background-color: #1a1a1f;
+  background-color: #16161B;
   background-image:
-    linear-gradient(45deg, #222229 25%, transparent 25%), linear-gradient(-45deg, #222229 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #222229 75%), linear-gradient(-45deg, transparent 75%, #222229 75%);
+    linear-gradient(45deg, #1E1E25 25%, transparent 25%), linear-gradient(-45deg, #1E1E25 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1E1E25 75%), linear-gradient(-45deg, transparent 75%, #1E1E25 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
@@ -64,13 +164,13 @@ body {
   margin: 0.35em 0;
 }
 .prose-chat code {
-  background: #23232b;
+  background: #1F1F27;
   padding: 0.1em 0.35em;
   border-radius: 4px;
   font-size: 0.9em;
 }
 .prose-chat pre {
-  background: #18181e;
+  background: #141419;
   padding: 0.6em 0.8em;
   border-radius: 8px;
   overflow-x: auto;
@@ -82,8 +182,8 @@ body {
 }
 .prose-chat .imgref {
   display: inline-block;
-  background: #2a2340;
-  color: #c4b5fd;
+  background: rgba(217, 155, 62, 0.14);
+  color: #E5AB52;
   border-radius: 4px;
   padding: 0 0.35em;
   font-size: 0.85em;
@@ -91,7 +191,7 @@ body {
   cursor: pointer;
 }
 .prose-chat .imgref:hover {
-  background: #3b2f5c;
+  background: rgba(217, 155, 62, 0.24);
 }
 .prose-chat ul {
   list-style: disc;

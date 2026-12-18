@@ -17,6 +17,12 @@ export interface Toast {
   text: string;
 }
 
+/** Desktop inspector tabs (shell phase 3b). */
+export type InspectorTab = 'assistant' | 'generate' | 'image';
+
+/** Phone bottom tab bar tabs (shell phase 5). */
+export type PhoneTab = 'images' | 'assistant' | 'generate' | 'projects';
+
 /** A question the assistant asked that only the user can answer with a click (e.g. switching models). */
 export interface Approval {
   /** tool call id the card belongs to */
@@ -46,6 +52,15 @@ interface UIState {
   streaming: Record<string, string>;
   /** project ids with an agent run in progress */
   busy: Record<string, AbortController | undefined>;
+  /** active desktop inspector tab, per project (default 'assistant') */
+  inspectorTab: Record<string, InspectorTab | undefined>;
+  setInspectorTab(projectId: string, tab: InspectorTab): void;
+  /** active phone bottom tab, per project (default 'assistant') */
+  phoneTab: Record<string, PhoneTab | undefined>;
+  setPhoneTab(projectId: string, tab: PhoneTab): void;
+  /** composer draft text, per project — shared by the chat composer and the phone docked composer */
+  drafts: Record<string, string | undefined>;
+  setDraft(projectId: string, text: string): void;
 
   addJob(j: Omit<Job, 'id' | 'progress' | 'abort'>): Job;
   updateJob(id: string, patch: Partial<Job>): void;
@@ -94,6 +109,18 @@ export const useUI = create<UIState>((set, get) => ({
   composerPrefill: {},
   streaming: {},
   busy: {},
+  inspectorTab: {},
+  setInspectorTab(projectId, tab) {
+    set((s) => ({ inspectorTab: { ...s.inspectorTab, [projectId]: tab } }));
+  },
+  phoneTab: {},
+  setPhoneTab(projectId, tab) {
+    set((s) => ({ phoneTab: { ...s.phoneTab, [projectId]: tab } }));
+  },
+  drafts: {},
+  setDraft(projectId, text) {
+    set((s) => ({ drafts: { ...s.drafts, [projectId]: text } }));
+  },
 
   addJob(j) {
     const job: Job = { ...j, id: uid(), progress: 0, abort: new AbortController() };

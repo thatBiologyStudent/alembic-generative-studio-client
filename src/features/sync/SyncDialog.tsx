@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Copy, Laptop, RefreshCw, ShieldCheck, Smartphone, Wifi, XCircle } from 'lucide-react';
 import { create } from 'zustand';
 import { db } from '../../db/schema';
-import { Modal, Spinner } from '../../components/common';
+import { Spinner } from '../../components/common';
+import { Dialog } from '../../ui';
 import { canHost, cleanCode, formatCode, SyncHost, SyncJoiner, type HostMode, type SyncState } from '../../sync/lan';
 import type { ExportSelection, RestoreReport } from '../../db/backup';
 
@@ -27,7 +28,7 @@ function SyncDialog({ initialTab, onClose }: { initialTab: Tab; onClose: () => v
   const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Sync over Wi-Fi" onClose={onClose} wide>
+    <Dialog open title="Sync over Wi-Fi" onClose={onClose} width={600}>
       <div className="mb-4 flex gap-1 rounded-lg border border-line p-1 text-sm">
         {(
           [
@@ -38,7 +39,7 @@ function SyncDialog({ initialTab, onClose }: { initialTab: Tab; onClose: () => v
           <button
             key={id}
             disabled={busy}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 disabled:opacity-50 ${tab === id ? 'bg-accent/20 text-white' : 'text-muted hover:text-zinc-200'}`}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 disabled:opacity-50 ${tab === id ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
             onClick={() => setTab(id)}
           >
             <Icon size={14} /> {label}
@@ -50,7 +51,7 @@ function SyncDialog({ initialTab, onClose }: { initialTab: Tab; onClose: () => v
         Works between the Windows app and the Android app on the same Wi-Fi. The PC shows a code, the other device enters it and finds the PC on
         your network. The data goes straight from one device to the other, encrypted with that code; no server is involved.
       </p>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -375,7 +376,7 @@ function CodeDisplay({ state, hostMode, onRestart }: { state: SyncState; hostMod
 
 function Connected({ name }: { name?: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-emerald-900/60 bg-emerald-950/40 p-3 text-emerald-200">
+    <div className="flex items-start gap-3 rounded-lg border border-[#6BC28B]/40 bg-[#6BC28B]/10 p-3 text-[#6BC28B]">
       <ShieldCheck size={18} className="mt-0.5 shrink-0" />
       <div className="text-sm">Connected{name ? ` to the ${name}` : ''}, encrypted with the code.</div>
     </div>
@@ -407,7 +408,7 @@ function Line({ text, busy }: { text: string; busy?: boolean }) {
 
 function ErrorLine({ text }: { text: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-red-900/60 bg-red-950/40 p-3 text-sm text-red-200">
+    <div className="flex items-start gap-2 rounded-lg border border-[#E06B78]/40 bg-[#E06B78]/10 p-3 text-sm text-[#E06B78]">
       <XCircle size={16} className="mt-0.5 shrink-0" /> {text}
     </div>
   );
@@ -425,7 +426,7 @@ function Done({ report, sent }: { report?: RestoreReport; sent?: boolean }) {
   ].filter(Boolean);
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-2 rounded-lg border border-emerald-900/60 bg-emerald-950/40 p-3 text-sm text-emerald-200">
+      <div className="flex items-start gap-2 rounded-lg border border-[#6BC28B]/40 bg-[#6BC28B]/10 p-3 text-sm text-[#6BC28B]">
         <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
         <span>
           {sent ? 'Sent. On the other device: ' : 'Done: '}

@@ -5,8 +5,11 @@
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0c0c0f" />
+    <meta name="theme-color" content="#0B0B0D" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" />
     <title>Alembic Generative Studio</title>
   </head>
   <body>
@@ -22,14 +25,14 @@
           var root = document.getElementById('root');
           if (window.__alembicBooted && root && root.childElementCount) return;
           var box = document.createElement('div');
-          box.setAttribute('style', 'font:14px system-ui,sans-serif;color:#e4e4e7;background:#0c0c0f;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px');
+          box.setAttribute('style', 'font:14px system-ui,sans-serif;color:#ECEAE4;background:#0B0B0D;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px');
           box.innerHTML =
-            '<div style="max-width:520px;border:1px solid #27272a;border-radius:12px;padding:20px;background:#141418">' +
+            '<div style="max-width:520px;border:1px solid #27272a;border-radius:12px;padding:20px;background:#111115">' +
             '<h1 style="font-size:16px;margin:0 0 8px">Alembic did not start</h1>' +
             '<p style="color:#a1a1aa;margin:0 0 10px">Your projects, images and keys are safe in this browser. This is usually an old cached copy of the app: clear it and reload.</p>' +
-            '<pre id="alembic-boot-err" style="white-space:pre-wrap;color:#fca5a5;font-size:11px;background:#0c0c0f;padding:8px;border-radius:6px;max-height:160px;overflow:auto"></pre>' +
-            '<button id="alembic-clear" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:6px 12px;margin-right:8px;cursor:pointer">Clear app cache and reload</button>' +
-            '<button onclick="location.reload()" style="background:#27272a;color:#e4e4e7;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Reload</button></div>';
+            '<pre id="alembic-boot-err" style="white-space:pre-wrap;color:#fca5a5;font-size:11px;background:#0B0B0D;padding:8px;border-radius:6px;max-height:160px;overflow:auto"></pre>' +
+            '<button id="alembic-clear" style="background:#D99B3E;color:#1A1208;border:0;border-radius:8px;padding:6px 12px;margin-right:8px;cursor:pointer">Clear app cache and reload</button>' +
+            '<button onclick="location.reload()" style="background:#27272a;color:#ECEAE4;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Reload</button></div>';
           document.body.appendChild(box);
           document.getElementById('alembic-boot-err').textContent = errors.length ? errors.join(' | ') : 'No error was reported. The app code did not finish loading.';
           document.getElementById('alembic-clear').onclick = function () {

@@ -64,7 +64,7 @@ function MessageViewInner({ message: m, project, streamingText }: { message: Mes
             <Thumb imageId={m.pose} projectId={project.id} size="sm" />
           </div>
         )}
-        {text && <div className="max-w-[88%] rounded-2xl rounded-br-md bg-accent/90 px-3 py-2 text-sm whitespace-pre-wrap text-white">{text}</div>}
+        {text && <div className="max-w-[88%] rounded-2xl rounded-br-md border border-accent/30 bg-accent/12 px-3 py-2 text-sm whitespace-pre-wrap text-[#ECEAE4]">{text}</div>}
       </div>
     );
   }

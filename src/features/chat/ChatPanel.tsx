@@ -13,7 +13,13 @@ const SUGGESTIONS = [
   'Product shot of a glass perfume bottle on wet black stone, studio lighting',
 ];
 
-export function ChatPanel({ project }: { project: Project }) {
+/** Clear a project's chat history after confirmation (images stay). Shared by the panel header and the desktop inspector header. */
+export async function clearChat(projectId: string) {
+  if (await askConfirm('Clear the chat history? Images stay in the gallery.', 'Clear'))
+    await db.messages.where('projectId').equals(projectId).delete();
+}
+
+export function ChatPanel({ project, hideHeader = false }: { project: Project; hideHeader?: boolean }) {
   const messages = useLiveQuery(() => db.messages.where('projectId').equals(project.id).sortBy('createdAt'), [project.id]);
   const streaming = useUI((s) => s.streaming);
   const busy = useUI((s) => !!s.busy[project.id]);
@@ -29,21 +35,22 @@ export function ChatPanel({ project }: { project: Project }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <span className="text-xs font-medium tracking-wide text-muted uppercase">Chat</span>
-        {!!messages?.length && (
-          <button
-            className="btn-ghost text-xs text-muted"
-            disabled={busy}
-            onClick={async () => {
-              if (await askConfirm('Clear the chat history? Images stay in the gallery.', 'Clear')) await db.messages.where('projectId').equals(project.id).delete();
-            }}
-            title="Clear chat"
-          >
-            <Trash2 size={13} /> Clear
-          </button>
-        )}
-      </div>
+      {/* hideHeader: the desktop inspector renders its own header row with the Clear button */}
+      {!hideHeader && (
+        <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <span className="text-[11px] font-medium text-[#9C988D]">Chat</span>
+          {!!messages?.length && (
+            <button
+              className="btn-ghost text-xs text-muted"
+              disabled={busy}
+              onClick={() => void clearChat(project.id)}
+              title="Clear chat"
+            >
+              <Trash2 size={13} /> Clear
+            </button>
+          )}
+        </div>
+      )}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {messages && messages.length === 0 && (
           <div className="mt-8 px-2 text-center">

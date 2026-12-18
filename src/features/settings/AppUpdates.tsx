@@ -69,11 +69,10 @@ export function AppUpdatesSection() {
   }, []);
 
   return (
-    <section className="card p-5 text-sm">
-      <h2 className="mb-2 flex items-center gap-2 font-semibold">
-        <Download size={18} className="text-accent2" /> App updates
-      </h2>
-      <p className="text-xs text-muted">Alembic Studio Local {version ?? ''} · alpha builds</p>
+    <div className="text-sm">
+      <p className="mb-3 flex items-center gap-2 text-xs text-muted">
+        <Download size={15} className="shrink-0 text-accent" /> Alembic Studio Local {version ?? ''} · alpha builds
+      </p>
       {isNativeDesktop ? (
         <div className="mt-3 space-y-2">
           {state.kind === 'checking' && (
@@ -121,6 +120,6 @@ export function AppUpdatesSection() {
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

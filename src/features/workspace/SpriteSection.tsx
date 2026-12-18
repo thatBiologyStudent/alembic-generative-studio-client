@@ -14,7 +14,7 @@ function Chip({ active, onClick, children, title }: { active: boolean; onClick: 
     <button
       title={title}
       onClick={onClick}
-      className={`rounded-md border px-2 py-1 text-xs ${active ? 'border-accent bg-accent/20 text-white' : 'border-line text-zinc-400 hover:text-white'}`}
+      className={`rounded-md border px-2 py-1 text-xs ${active ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : 'border-line text-zinc-400 hover:text-[#ECEAE4]'}`}
     >
       {children}
     </button>

@@ -5,11 +5,12 @@ import { ActivePresetChips, PresetMenu } from './PresetMenu';
 import { db, maxRetries, refRetries, refTolerance, type ImageSlot } from '../../db/schema';
 import type { Project } from '../../db/schema';
 import { saveImage, updateProject } from '../../db/repo';
-import { runAgent, runDirect } from '../../agent/runAgent';
 import { referenceMode } from '../../agent/reference';
 import { importPoseFile } from '../../agent/pose';
 import { useUI } from '../../store/ui';
 import { errMsg } from '../../lib/http';
+import { safeGet, safeSet } from '../../lib/storage';
+import { useSendMessage } from './useSendMessage';
 import { Thumb } from './MessageView';
 import { ModelPicker } from './ModelPicker';
 import { RecommendedHint } from '../workspace/RecommendedHint';
@@ -17,7 +18,9 @@ import { RecommendedHint } from '../workspace/RecommendedHint';
 const EMPTY: string[] = [];
 
 export function Composer({ project }: { project: Project }) {
-  const [text, setText] = useState('');
+  // draft text lives in the ui store so the phone docked composer shows the same text
+  const text = useUI((s) => s.drafts[project.id] ?? '');
+  const setText = (t: string) => useUI.getState().setDraft(project.id, t);
   const [mode, setMode] = useState<'agent' | 'direct'>(() => (safeGet('composerMode') as any) || 'agent');
   const [batch, setBatch] = useState(() => safeGet('composerBatch') === '1');
   const setBatchP = (b: boolean) => {
@@ -50,7 +53,7 @@ export function Composer({ project }: { project: Project }) {
   }, [refOn, project.id, project.imageConnId, project.imageModel, project.editConnId, project.editModel, project.defaults.refImages]);
   const busy = useUI((s) => s.busy[project.id]);
   const prefillText = useUI((s) => s.composerPrefill[project.id]);
-  const { detach, clearAttachments, attach, prefill, toast } = useUI.getState();
+  const { detach, attach, prefill, toast } = useUI.getState();
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -92,17 +95,8 @@ export function Composer({ project }: { project: Project }) {
     }
   };
 
-  const send = async () => {
-    const t = text.trim();
-    if (busy || (!t && !attachments.length)) return;
-    if (mode === 'direct' && !t) return toast('Write a prompt for direct generation.', 'info');
-    setText('');
-    const imgs = [...attachments];
-    clearAttachments(project.id);
-    const refs = attachAs === 'reference' && imgs.length > 0;
-    if (mode === 'agent') await runAgent(project.id, t, imgs, refs, poseId);
-    else await runDirect(project.id, t, imgs, batch, refs, poseId);
-  };
+  // the send path is shared with the phone docked composer (same draft, same mode/settings)
+  const { send } = useSendMessage(project);
 
   const setModeP = (m: 'agent' | 'direct') => {
     setMode(m);
@@ -151,14 +145,14 @@ export function Composer({ project }: { project: Project }) {
           <div className="ml-1 flex min-w-0 flex-1 flex-col justify-center gap-1">
             <div className="flex w-fit rounded-lg border border-line p-0.5 text-xs">
               <button
-                className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${attachAs === 'edit' ? 'bg-zinc-700 text-white' : 'text-muted'}`}
+                className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${attachAs === 'edit' ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
                 onClick={() => setAttachAsP('edit')}
                 title="The attached image is changed (img2img / edit)"
               >
                 <ImagePlus size={12} /> Edit image
               </button>
               <button
-                className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${attachAs === 'reference' ? 'bg-zinc-700 text-white' : 'text-muted'}`}
+                className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${attachAs === 'reference' ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
                 onClick={() => setAttachAsP('reference')}
                 title="The character in the attached image is drawn again from text, in the new scene you describe"
               >
@@ -218,23 +212,24 @@ export function Composer({ project }: { project: Project }) {
           placeholder={attachments.length && attachAs === 'reference' ? 'Describe the new scene for this character: pose, setting, composition…' : mode === 'agent' ? 'Describe an image, or ask for changes… (lists → one image each)' : batch ? 'One prompt per line — each line becomes its own image (Shift+Enter for new line)' : 'Prompt to generate directly (no assistant)…'}
           className="block max-h-56 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-zinc-600"
         />
-        <div className="flex items-center gap-1 px-2 pb-2">
+        {/* wraps on narrow columns (phone / 320px inspector) instead of squeezing the send button */}
+        <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
           <input ref={fileRef} type="file" accept="image/*,.json,application/json" multiple className="hidden" onChange={(e) => (addFiles(e.target.files ?? []), (e.target.value = ''))} />
-          <button className="btn-ghost" title="Attach images, or a pose file (.json from the 3D Openpose Editor or OpenPose, experimental)" onClick={() => fileRef.current?.click()}>
+          <button className="btn-ghost shrink-0" title="Attach images, or a pose file (.json from the 3D Openpose Editor or OpenPose, experimental)" onClick={() => fileRef.current?.click()}>
             <Paperclip size={15} />
           </button>
           <PresetMenu project={project} kind="character" icon={<UserRound size={15} />} />
           <PresetMenu project={project} kind="style" icon={<Palette size={15} />} />
-          <div className="ml-1 flex rounded-lg border border-line p-0.5 text-xs">
+          <div className="ml-1 flex min-w-0 rounded-lg border border-line p-0.5 text-xs">
             <button
-              className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${mode === 'agent' ? 'bg-zinc-700 text-white' : 'text-muted'}`}
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${mode === 'agent' ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
               onClick={() => setModeP('agent')}
               title="The assistant writes prompts, generates and iterates"
             >
               <Bot size={12} /> Assistant
             </button>
             <button
-              className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${mode === 'direct' ? 'bg-zinc-700 text-white' : 'text-muted'}`}
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${mode === 'direct' ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
               onClick={() => setModeP('direct')}
               title="Send your text straight to the image backend (attached image → img2img)"
             >
@@ -242,18 +237,17 @@ export function Composer({ project }: { project: Project }) {
             </button>
           </div>
           {mode === 'direct' && (
-            <label className="ml-1 flex cursor-pointer items-center gap-1 text-xs text-muted" title="Every line of the message is generated as its own prompt, one after another">
+            <label className="ml-1 flex shrink-0 cursor-pointer items-center gap-1 text-xs text-muted" title="Every line of the message is generated as its own prompt, one after another">
               <input type="checkbox" checked={batch} onChange={(e) => setBatchP(e.target.checked)} />
               <ListOrdered size={12} /> Batch
             </label>
           )}
-          <div className="flex-1" />
           {busy ? (
-            <button className="btn" onClick={() => busy.abort()} title="Stop">
+            <button className="btn ml-auto shrink-0" onClick={() => busy.abort()} title="Stop">
               <Square size={13} className="fill-current" /> Stop
             </button>
           ) : (
-            <button className="btn-primary h-8 w-8 rounded-full p-0" onClick={send} disabled={!text.trim() && !attachments.length} title="Send (Enter)">
+            <button className="btn-primary ml-auto h-8 w-8 shrink-0 rounded-full p-0" onClick={send} disabled={!text.trim() && !attachments.length} title="Send (Enter)">
               <ArrowUp size={16} />
             </button>
           )}
@@ -281,7 +275,7 @@ function SlotChooser({ project, slot, setSlot }: { project: Project; slot: PickS
             key={s.id}
             title={s.title}
             onClick={() => (setSlot(s.id), safeSet('composerSlot', s.id))}
-            className={`flex items-center gap-0.5 rounded px-1.5 py-0.5 ${slot === s.id ? 'bg-zinc-700 text-white' : 'text-muted hover:text-zinc-200'}`}
+            className={`flex items-center gap-0.5 rounded px-1.5 py-0.5 ${slot === s.id ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]'}`}
           >
             {s.icon}
             <span className="hidden sm:inline">{s.label}</span>
@@ -346,19 +340,4 @@ function PoseChip({ project, poseId }: { project: Project; poseId: string }) {
       </button>
     </div>
   );
-}
-
-function safeGet(k: string) {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function safeSet(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* ignore */
-  }
 }

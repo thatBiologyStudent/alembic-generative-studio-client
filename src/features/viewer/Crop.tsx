@@ -202,7 +202,7 @@ export function CropTab({ project, image }: { project: Project; image: ImageReco
           {RATIOS.map((r) => (
             <button
               key={r.label}
-              className={`rounded-md border px-2 py-0.5 ${isActive(r.value) ? 'border-accent bg-accent/20 text-white' : 'border-line text-zinc-400 hover:text-white'}`}
+              className={`rounded-md border px-2 py-0.5 ${isActive(r.value) ? 'border-accent bg-[#1F1A12] text-[#F6E8CC]' : 'border-line text-zinc-400 hover:text-[#ECEAE4]'}`}
               onClick={() => applyRatio(ratioOf(r.value))}
               title={r.value === 'original' ? `${ratioLabel(image.width, image.height)}, the image's own ratio` : undefined}
             >
