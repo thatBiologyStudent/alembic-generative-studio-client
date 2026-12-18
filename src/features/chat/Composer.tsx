@@ -11,6 +11,7 @@ import { useUI } from '../../store/ui';
 import { errMsg } from '../../lib/http';
 import { safeGet, safeSet } from '../../lib/storage';
 import { useSendMessage } from './useSendMessage';
+import { useAutoGrow } from './useAutoGrow';
 import { Thumb } from './MessageView';
 import { ModelPicker } from './ModelPicker';
 import { RecommendedHint } from '../workspace/RecommendedHint';
@@ -65,12 +66,8 @@ export function Composer({ project }: { project: Project }) {
     }
   }, [prefillText, project.id, prefill]);
 
-  useEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = Math.min(220, el.scrollHeight) + 'px';
-  }, [text]);
+  // auto-grow, capped at 220px; skips measuring while the pane is hidden (phone tabs)
+  useAutoGrow(ta, text, 220);
 
   const addFiles = async (files: Iterable<File>) => {
     for (const f of files) {
@@ -210,7 +207,7 @@ export function Composer({ project }: { project: Project }) {
             }
           }}
           placeholder={attachments.length && attachAs === 'reference' ? 'Describe the new scene for this character: pose, setting, composition…' : mode === 'agent' ? 'Describe an image, or ask for changes… (lists → one image each)' : batch ? 'One prompt per line — each line becomes its own image (Shift+Enter for new line)' : 'Prompt to generate directly (no assistant)…'}
-          className="block max-h-56 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-zinc-600"
+          className="block max-h-56 min-h-10 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-zinc-600"
         />
         {/* wraps on narrow columns (phone / 320px inspector) instead of squeezing the send button */}
         <div className="flex flex-wrap items-center gap-1 px-2 pb-2">

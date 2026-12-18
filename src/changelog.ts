@@ -1,6 +1,16 @@
 /** App changelog, newest first. APP_VERSION is the newest entry's version. */
 export const CHANGELOG: { version: string; date: string; title: string; items: string[] }[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-18',
+    title: 'Phone fixes, Mezzanine addon',
+    items: [
+      'Phone: the prompt boxes no longer shrink to a sliver after switching between the Images and Assistant tabs.',
+      'Phone: the bottom tabs keep their full height above the gesture bar.',
+      'Alembic now also runs inside Mezzanine 0.4 as an addon: design character portraits and a world\'s NPC portraits and location backdrops, using your Mezzanine connections.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-18',
     title: 'Small fix',

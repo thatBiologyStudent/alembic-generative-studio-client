@@ -22,8 +22,10 @@ export function PhoneTabs({ projectId, imageCount }: { projectId: string; imageC
   const busy = useUI((s) => !!s.busy[projectId]);
   const setTab = (t: PhoneTab) => useUI.getState().setPhoneTab(projectId, t);
 
+  // border-box: h-14 alone would let pb-[env(safe-area-inset-bottom)] eat into the 56px
+  // on gesture-bar devices — grow the box by the inset so the icons keep their full height
   return (
-    <nav className="flex h-14 shrink-0 items-stretch border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
+    <nav className="flex h-[calc(3.5rem+env(safe-area-inset-bottom))] min-h-14 shrink-0 items-stretch border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
       {TABS.map((t) => {
         const active = tab === t.id;
         return (

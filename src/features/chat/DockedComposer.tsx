@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { ArrowUp } from 'lucide-react';
 import type { Project } from '../../db/schema';
 import { ratioLabel } from '../../lib/size';
 import { useUI } from '../../store/ui';
 import { Button, Chip } from '../../ui';
 import { useSendMessage } from './useSendMessage';
+import { useAutoGrow } from './useAutoGrow';
 
 /**
  * Phone docked composer on the Images pane (only while no image is open): one rounded field row
@@ -16,13 +17,8 @@ export function DockedComposer({ project }: { project: Project }) {
   const { send, busy, draft, setText, attachments } = useSendMessage(project);
   const ta = useRef<HTMLTextAreaElement>(null);
 
-  // auto-grow, capped at 3 lines (~76px with padding)
-  useEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 76) + 'px';
-  }, [draft]);
+  // auto-grow, capped at 3 lines (~76px with padding); skips measuring while the pane is hidden
+  useAutoGrow(ta, draft, 76);
 
   const d = project.defaults;
   return (
@@ -40,7 +36,7 @@ export function DockedComposer({ project }: { project: Project }) {
             }
           }}
           placeholder="Describe an image…"
-          className="max-h-[76px] min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-[#706D64]"
+          className="max-h-[76px] min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-[#706D64]"
         />
         <Chip
           onClick={() => useUI.getState().setPhoneTab(project.id, 'generate')}
