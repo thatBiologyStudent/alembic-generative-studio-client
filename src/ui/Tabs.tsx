@@ -40,7 +40,7 @@ export function Tabs<T extends string>({
           'inline-flex items-center justify-center gap-1 font-medium whitespace-nowrap transition-colors',
           'focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none',
           variant === 'pill'
-            ? cx('rounded-md px-2 py-1.5 text-xs', active ? 'bg-[#D99B3E]/15 text-[#E5AB52]' : 'text-[#9C988D] hover:text-[#ECEAE4]')
+            ? cx('rounded-md px-2 py-1.5 text-xs', active ? 'bg-[#252530] text-[#ECEAE4]' : 'text-[#9C988D] hover:text-[#ECEAE4]')
             : cx(
                 '-mb-px border-b-2',
                 size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-[13px]',
