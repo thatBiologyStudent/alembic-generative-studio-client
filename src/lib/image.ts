@@ -1,3 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
+import { isNativeMac } from './native';
+
 export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -40,10 +43,21 @@ export async function imageSize(blob: Blob): Promise<{ width: number; height: nu
   return r;
 }
 
-export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number): Promise<Blob> {
+export async function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number): Promise<Blob> {
+  // the macOS WebView writes PNG when asked for WebP: the app encodes it instead (src-tauri/src/webp.rs)
+  if (type === 'image/webp' && isNativeMac) return encodeWebpNative(canvas, quality ?? 0.8);
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Canvas export failed'))), type, quality),
   );
+}
+
+async function encodeWebpNative(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+  const webp = await invoke<ArrayBuffer>('encode_webp', new Uint8Array(pixels.buffer), {
+    headers: { 'x-width': String(width), 'x-height': String(height), 'x-quality': String(quality * 100) },
+  });
+  return new Blob([webp], { type: 'image/webp' });
 }
 
 /** Downscale so the longest side is <= max. */

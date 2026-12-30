@@ -4,6 +4,9 @@ mod media;
 mod acp;
 #[cfg(desktop)]
 mod relay;
+#[cfg(target_os = "macos")]
+#[path = "webp.rs"]
+mod webp_encoder;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,6 +41,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            webp_encoder::encode_webp,
             media::media_output_root,
             media::choose_media_output_root,
             media::reset_media_output_root,

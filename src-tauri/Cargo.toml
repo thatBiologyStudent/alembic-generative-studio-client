@@ -32,3 +32,8 @@ tauri-plugin-process = "2"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies.rfd]
 version = "0.17"
+
+# WKWebView can't encode WebP from a canvas (animations, thumbnails)
+[target.'cfg(target_os = "macos")'.dependencies.webp]
+version = "0.3"
+default-features = false
