@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { db } from '../../db/schema';
 import { Spinner } from '../../components/common';
 import { Dialog } from '../../ui';
+import { isNativeMac } from '../../lib/native';
 import { canHost, cleanCode, formatCode, SyncHost, SyncJoiner, type HostMode, type SyncState } from '../../sync/lan';
 import type { ExportSelection, RestoreReport } from '../../db/backup';
 
@@ -357,7 +358,11 @@ function CodeDisplay({ state, hostMode, onRestart }: { state: SyncState; hostMod
           This PC's address, if the phone doesn't find it: <span className="font-mono text-zinc-300">{state.addresses.join(', ')}</span>
         </p>
       )}
-      <p className="text-xs text-muted">If Windows asks whether Alembic may use private networks, allow it; otherwise the phone can't reach this PC.</p>
+      <p className="text-xs text-muted">
+        {isNativeMac
+          ? "If macOS asks whether Alembic may find devices on your local network or accept incoming connections, allow it; otherwise the phone can't reach this Mac."
+          : "If Windows asks whether Alembic may use private networks, allow it; otherwise the phone can't reach this PC."}
+      </p>
       {left > 0 ? (
         <div className="flex items-center gap-2 text-xs text-muted">
           <Spinner size={12} /> Waiting for the other device · code expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}

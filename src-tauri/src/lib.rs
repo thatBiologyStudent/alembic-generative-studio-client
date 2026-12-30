@@ -29,6 +29,8 @@ pub fn run() {
         .setup(|app| {
             use tauri::Manager;
             app.manage(relay::start());
+            #[cfg(target_os = "macos")]
+            create_main_window(app)?;
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
                 blend_title_bar(&window);
@@ -83,6 +85,33 @@ pub fn run() {
             #[cfg(mobile)]
             let _ = event;
         });
+}
+
+/// WKWebView ignores downloads (backups, saved images) and links to new windows unless the app handles them,
+/// so on macOS the window is created here ("create": false in tauri.macos.conf.json).
+#[cfg(target_os = "macos")]
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewWindowBuilder};
+    let config = app.config().app.windows.first().expect("main window config").clone();
+    WebviewWindowBuilder::from_config(app, &config)?
+        // the destination is already a free name in ~/Downloads
+        .on_download(|_, event| {
+            if let DownloadEvent::Finished { success: false, url, .. } = event {
+                eprintln!("Download failed: {url}");
+            }
+            true
+        })
+        .on_new_window(|url, _| match url.scheme() {
+            "http" | "https" | "mailto" => {
+                let _ = std::process::Command::new("open").arg(url.as_str()).spawn();
+                NewWindowResponse::Deny
+            }
+            // blob: = "Open original in new tab"
+            "blob" => NewWindowResponse::Allow,
+            _ => NewWindowResponse::Deny,
+        })
+        .build()?;
+    Ok(())
 }
 
 /// Paints the Windows 11 title bar in the app's background colour (#0c0c0f) with light text, so it blends in.

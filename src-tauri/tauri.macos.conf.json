@@ -1,0 +1,27 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Alembic Studio Local",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 520,
+        "theme": "Dark",
+        "backgroundColor": "#0c0c0f"
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "icon": ["icons/icon.icns", "icons/icon.png"],
+    "createUpdaterArtifacts": false,
+    "category": "GraphicsAndDesign",
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}

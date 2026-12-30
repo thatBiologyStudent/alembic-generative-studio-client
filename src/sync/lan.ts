@@ -20,7 +20,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import { exportSelection, restoreAll, type ExportSelection, type RestoreReport } from '../db/backup';
-import { isNative, isNativeDesktop } from '../lib/native';
+import { isNative, isNativeDesktop, isNativeMac } from '../lib/native';
 
 export const SYNC_PORT = 47331;
 const APP_ID = 'alembic-sync';
@@ -138,7 +138,7 @@ const seal = (key: CryptoKey, value: unknown) => sealBytes(key, enc.encode(JSON.
 const open = async <T>(key: CryptoKey, sealed: Uint8Array): Promise<T> => JSON.parse(dec.decode(await openBytes(key, sealed))) as T;
 
 function deviceName(): string {
-  return /Android/i.test(navigator.userAgent) ? 'Android phone' : 'Windows PC';
+  return /Android/i.test(navigator.userAgent) ? 'Android phone' : isNativeMac ? 'Mac' : 'Windows PC';
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
-import { isNativeDesktop } from '../../lib/native';
+import { isNativeDesktop, isNativeMac } from '../../lib/native';
 import { Spinner } from '../../components/common';
 import { useUI } from '../../store/ui';
 
@@ -18,6 +18,7 @@ type UpdateState =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'none' }
+  | { kind: 'manual' }
   | { kind: 'available'; version: string; notes?: string; install: () => Promise<void> }
   | { kind: 'installing'; progress?: number }
   | { kind: 'error'; message: string };
@@ -48,6 +49,8 @@ async function checkForUpdate(setState: (s: UpdateState) => void, quiet = false)
       },
     });
   } catch (e) {
+    // the release has no Mac build in its latest.json
+    if (isNativeMac && /`platforms` object/.test(String(e))) return setState({ kind: quiet ? 'idle' : 'manual' });
     setState(quiet ? { kind: 'idle' } : { kind: 'error', message: String(e) });
   }
 }
@@ -81,6 +84,7 @@ export function AppUpdatesSection() {
             </p>
           )}
           {state.kind === 'none' && <p className="text-xs text-emerald-300">You have the latest version.</p>}
+          {state.kind === 'manual' && <p className="text-xs text-muted">The latest release has no automatic update for Mac. New versions are on the releases page.</p>}
           {state.kind === 'error' && <p className="text-xs text-red-400">Could not check for updates: {state.message}</p>}
           {state.kind === 'available' && (
             <div className="rounded border border-amber-900/60 bg-amber-950/30 p-2 text-xs text-amber-200">

@@ -49,7 +49,7 @@ fn stage_path<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<PathBuf, Strin
 }
 
 #[cfg(windows)]
-fn default_projects_dir() -> Result<PathBuf, String> {
+fn default_projects_dir<R: Runtime>(_app: &AppHandle<R>) -> Result<PathBuf, String> {
     let executable = std::env::current_exe().map_err(error)?;
     let root = executable
         .parent()
@@ -57,24 +57,30 @@ fn default_projects_dir() -> Result<PathBuf, String> {
     Ok(root.join("projects"))
 }
 
+/// An app bundle can't hold user files (updates replace it, and it may be read-only): Pictures/Alembic instead.
+#[cfg(target_os = "macos")]
+fn default_projects_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    Ok(app.path().picture_dir().map_err(error)?.join("Alembic"))
+}
+
 /// where the folder the user picked is remembered (inside the app's data folder)
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn root_setting<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     Ok(app.path().app_config_dir().map_err(error)?.join("media-output-root.txt"))
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn custom_projects_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     let text = fs::read_to_string(root_setting(app).ok()?).ok()?;
     let path = PathBuf::from(text.trim());
     (path.is_absolute() && !text.trim().is_empty()).then_some(path)
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn projects_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     match custom_projects_dir(app) {
         Some(path) => Ok(path),
-        None => default_projects_dir(),
+        None => default_projects_dir(app),
     }
 }
 
@@ -87,7 +93,7 @@ pub struct OutputRoot {
     cancelled: bool,
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn describe_root<R: Runtime>(app: &AppHandle<R>, cancelled: bool) -> Result<OutputRoot, String> {
     Ok(OutputRoot {
         root: projects_dir(app)?.display().to_string(),
@@ -107,11 +113,11 @@ async fn android_root<R: Runtime>(app: &AppHandle<R>, command: &str) -> Result<O
 
 #[tauri::command]
 pub async fn media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     return describe_root(&app, false);
     #[cfg(target_os = "android")]
     return android_root(&app, "root").await;
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = app;
         Err("Native media output is unavailable on this platform.".into())
@@ -121,7 +127,7 @@ pub async fn media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRo
 /// Lets the user pick the folder project folders are created in.
 #[tauri::command]
 pub async fn choose_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let start = projects_dir(&app).ok();
         let window = app.get_webview_window("main");
@@ -149,17 +155,17 @@ pub async fn choose_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<O
     }
     #[cfg(target_os = "android")]
     return android_root(&app, "chooseFolder").await;
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = app;
         Err("Native media output is unavailable on this platform.".into())
     }
 }
 
-/// Back to the default folder (projects\ next to the app, or DCIM/alembic on Android).
+/// Back to the default folder (projects\ next to the app on Windows, Pictures/Alembic on macOS, DCIM/alembic on Android).
 #[tauri::command]
 pub async fn reset_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<OutputRoot, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let setting = root_setting(&app)?;
         if setting.exists() {
@@ -169,7 +175,7 @@ pub async fn reset_media_output_root<R: Runtime>(app: AppHandle<R>) -> Result<Ou
     }
     #[cfg(target_os = "android")]
     return android_root(&app, "resetFolder").await;
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = app;
         Err("Native media output is unavailable on this platform.".into())
@@ -278,7 +284,7 @@ pub async fn publish_media<R: Runtime>(
     drop(staged);
     let name = format!("{id}.{extension}");
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let mut directory = projects_dir(&app)?.join(&folder);
         if !sub.is_empty() {
@@ -321,7 +327,7 @@ pub async fn publish_media<R: Runtime>(
         fs::remove_file(stage).map_err(error)
     }
 
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = (name, sub);
         Err("Native media output is unavailable on this platform.".into())
@@ -356,7 +362,7 @@ pub async fn place_media<R: Runtime>(
         return Err("Invalid project folder or file name.".into());
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let _ = mime;
         let project = projects_dir(&app)?.join(&folder);
@@ -403,7 +409,7 @@ pub async fn place_media<R: Runtime>(
         return Ok(r.placed);
     }
 
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = (app, mime, sub);
         Err("Native media output is unavailable on this platform.".into())
@@ -429,7 +435,7 @@ pub async fn remove_media<R: Runtime>(
         return Err("Invalid project folder or file name.".into());
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let dir = projects_dir(&app)?.join(&folder);
         let rejected = dir.join("rejected");
@@ -467,7 +473,7 @@ pub async fn remove_media<R: Runtime>(
         return Ok(());
     }
 
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = (app, files, project);
         Err("Native media output is unavailable on this platform.".into())
@@ -485,6 +491,11 @@ pub async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) -> Result
         let _ = app;
         return std::process::Command::new("explorer").arg(&url).spawn().map(|_| ()).map_err(error);
     }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        return std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(error);
+    }
     #[cfg(target_os = "android")]
     {
         #[derive(serde::Serialize)]
@@ -498,7 +509,7 @@ pub async fn open_external<R: Runtime>(app: AppHandle<R>, url: String) -> Result
             .map_err(error)?;
         return Ok(());
     }
-    #[cfg(not(any(windows, target_os = "android")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
     {
         let _ = (app, url);
         Err("Opening links is unavailable on this platform.".into())

@@ -49,9 +49,36 @@ fn shell(command: &str) -> Command {
     {
         let mut c = Command::new("sh");
         c.arg("-c").arg(command);
+        // own process group, so stopping the agent also stops what it started (npx → node)
+        c.process_group(0);
+        #[cfg(target_os = "macos")]
+        if let Some(path) = LOGIN_PATH.as_ref() {
+            c.env("PATH", path);
+        }
         c
     }
 }
+
+/// Apps opened from Finder get a bare PATH without Homebrew, nvm or ~/.local/bin: ask the user's shell for theirs.
+#[cfg(target_os = "macos")]
+static LOGIN_PATH: LazyLock<Option<String>> = LazyLock::new(|| {
+    const MARK: &str = "__ALEMBIC_PATH__";
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let out = std::process::Command::new(shell)
+            .args(["-ilc", &format!("echo {MARK}; /usr/bin/printenv PATH; echo {MARK}")])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        let _ = tx.send(out);
+    });
+    // a shell profile that hangs must not block the agent for good
+    let out = rx.recv_timeout(std::time::Duration::from_secs(8)).ok()?.ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let path = text.split(MARK).nth(1)?.trim().to_string();
+    (!path.is_empty()).then_some(path)
+});
 
 #[tauri::command]
 pub async fn acp_spawn(command: String, env: HashMap<String, String>, on_event: Channel<AcpEvent>) -> Result<Spawned, String> {
@@ -136,7 +163,7 @@ fn kill_tree(pid: Option<u32>) {
     }
     #[cfg(not(windows))]
     {
-        let _ = std::process::Command::new("kill").arg(pid.to_string()).spawn();
+        let _ = std::process::Command::new("kill").args(["-TERM", "--", &format!("-{pid}")]).spawn();
     }
 }
 
