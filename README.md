@@ -4,10 +4,11 @@
 
 <h1 align="center">Alembic Generative Studio Client</h1>
 
-<p align="center">Alembic Generative Studio as an app for Windows and Android. Alpha.</p>
+<p align="center">Alembic Generative Studio as an app for Windows, macOS and Android. Alpha.</p>
 
 <p align="center">
   <a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases/latest/download/Alembic-Studio-Client-Windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-Download-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
+  <a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases/latest/download/Alembic-Studio-Client-macOS-arm64.dmg"><img src="https://img.shields.io/badge/macOS-Download-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS (Apple Silicon)"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/thatBiologyStudent/alembic-generative-studio-client"><img src="https://img.shields.io/badge/Android-Add_to_Obtainium-6650a4?style=for-the-badge&logo=android&logoColor=white" alt="Add to Obtainium"></a>
 </p>
 
@@ -17,10 +18,10 @@ This is the installable version of [Alembic Generative Studio](https://github.co
 
 What the app adds:
 
-- **Saves to a real folder.** Every image and animation goes into one folder per project, on Windows next to the app or in a folder you choose, on Android in `DCIM/alembic` or a folder you choose.
+- **Saves to a real folder.** Every image and animation goes into one folder per project, on Windows next to the app or in a folder you choose, on macOS in `Pictures/Alembic` or a folder you choose, on Android in `DCIM/alembic` or a folder you choose.
 - **Rejected images are kept apart.** Images that fail the AI check go into the project's `rejected` folder. **Approve anyway** moves them back.
 - **No web proxy.** Provider requests go straight from your device, so providers that block browsers work without a proxy, and local servers (Ollama, A1111, ComfyUI) need no CORS flags.
-- **Updates itself.** Windows installs signed updates from this repo. Android updates through [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Updates itself.** Windows installs signed updates from this repo. Android updates through [Obtainium](https://github.com/ImranR98/Obtainium). On macOS you install new versions by hand for now.
 - **Coding agents as chat models on Windows.** Mistral Vibe, Gemini CLI, Codex, Copilot CLI and other [ACP](https://agentclientprotocol.com) agents run with your own sign-in (Add provider → Agents (ACP); see the [main README](https://github.com/thatBiologyStudent/alembic-generative-studio#acp-agents-local-only)).
 - **Google Flow and Bing Image Creator on Windows** through their browser extensions and a relay tab (see below).
 
@@ -34,6 +35,13 @@ What the app adds:
 
 Windows 10 and 11 need the Microsoft Edge WebView2 runtime, which is part of current Windows; the installer fetches it if it's missing.
 
+### macOS (12 or newer, Apple Silicon)
+
+1. Download the `.dmg` with the **macOS** button above, or from [Releases](https://github.com/thatBiologyStudent/alembic-generative-studio-client/releases). Intel Macs aren't supported.
+2. Open it and drag **Alembic Studio Local** to **Applications**.
+3. The first time you open the app, macOS blocks it because it isn't notarized by Apple. Close the message, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once per download.
+4. Updates: download the new `.dmg` and replace the app. Your projects and settings stay.
+
 ### Android (10 or newer)
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium) on your phone.
@@ -45,7 +53,7 @@ You can also download the `.apk` from [Releases](https://github.com/thatBiologyS
 ## Your data
 
 - Projects, chats, images, providers and keys stay on the device, in the app's own storage. Nothing is uploaded except the requests to the providers you add.
-- **Media output** (Settings): every image is also saved as a file, in `<folder>\<project name>\`. The default folder is `projects\` next to the app on Windows and `DCIM/alembic/` on Android. **Choose folder…** picks another one (on Android through the system folder picker), **Use default** switches back. New saves go to the current folder; files already saved stay where they are.
+- **Media output** (Settings): every image is also saved as a file, in `<folder>\<project name>\`. The default folder is `projects\` next to the app on Windows, `Pictures/Alembic/` on macOS and `DCIM/alembic/` on Android. **Choose folder…** picks another one (on Android through the system folder picker), **Use default** switches back. New saves go to the current folder; files already saved stay where they are.
 - **Deleting** images (one at a time, or several with **Select** in the gallery) or a project also deletes their saved files. Other files you put in those folders stay.
 - **Sync over Wi-Fi** between the Windows app and the Android app, with no server in between. The PC shows a 6-digit code, the phone enters it and finds the PC on your home network; the data goes straight from one device to the other, encrypted. Synced projects are saved to the output folder too. See [Sync between PC and phone](#sync-between-pc-and-phone).
 - **Backup & restore** works like on the web. To move from the web version: on the website, **Settings → Backup everything**, then in the app **Settings → Backup & restore → Restore**.
@@ -86,9 +94,10 @@ Install Node.js 20+ and Rust, then `npm ci`.
 | Build | Needs | Command |
 | --- | --- | --- |
 | Windows installer | Visual Studio C++ build tools, Windows SDK, WebView2 | `npm run tauri -- build --ci` |
+| macOS app and DMG | Xcode Command Line Tools | `npm run tauri -- build --ci` |
 | Android APK | JDK 17, Android SDK 36, Android NDK, Rust Android targets | `npm run tauri -- android build --ci --apk --target aarch64` |
 
-Output: `src-tauri/target/release/bundle/nsis/` and `src-tauri/gen/android/app/build/outputs/apk/`. Without signing keys, add `--debug` for Android and leave out the updater signature on Windows.
+Output: `src-tauri/target/release/bundle/nsis/` (Windows), `src-tauri/target/release/bundle/dmg/` (macOS) and `src-tauri/gen/android/app/build/outputs/apk/`. Without signing keys, add `--debug` for Android and leave out the updater signature on Windows.
 
 ### Releases
 
@@ -97,7 +106,7 @@ Keep the signing files outside the repository and back them up: Android refuses 
 1. Raise `version` in `src-tauri/tauri.conf.json`.
 2. Windows: set `TAURI_SIGNING_PRIVATE_KEY` (the updater key, as its contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, then build. This also writes the installer's `.sig` file.
 3. Android: put `src-tauri/gen/android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`; ignored by git) in place, then build.
-4. Create a GitHub release (not a pre-release, so `latest` finds it) with the installer as `Alembic-Studio-Client-Windows-x64-setup.exe`, the APK, and a `latest.json` that names the version, the installer URL and the contents of its `.sig` file.
+4. Create a GitHub release (not a pre-release, so `latest` finds it) with the installer as `Alembic-Studio-Client-Windows-x64-setup.exe`, the Mac build as `Alembic-Studio-Client-macOS-arm64.dmg` (the download buttons use these names), the APK, and a `latest.json` that names the version, the installer URL and the contents of its `.sig` file.
 
 ### Taking updates from the web version
 
